@@ -2,13 +2,76 @@ import Foundation
 import Observation
 import WanzaiCore
 
+/// Single live networking & session bundle wired once inside `AppGraph`.
+final class LiveServices: Sendable {
+    let store: any SecureStore
+    let epoch: AccountEpoch
+    let sessions: SessionTransaction
+    let cookieJar: HzcuCookieJar
+    let client: HzcuClient
+    let casService: HzcuCasService
+    let portalAPI: PortalApi
+    let tronclass: TronclassClient
+    let cjh52: Cjh52Client
+
+    init(store: any SecureStore = KeychainSecureStore()) {
+        self.store = store
+        let epoch = AccountEpoch()
+        self.epoch = epoch
+        let sessions = SessionTransaction(store: store)
+        self.sessions = sessions
+        let jar = HzcuCookieJar()
+        self.cookieJar = jar
+        let client = HzcuClient(
+            cookieJar: jar,
+            rateLimiter: .shared,
+            credentials: sessions.portal,
+            epoch: epoch
+        )
+        self.client = client
+        let cas = HzcuCasService(client: client)
+        self.casService = cas
+        client.setRenewSession { _ in
+            (try? await cas.renewWithExistingSession()) ?? false
+        }
+        self.portalAPI = PortalApi(client: client)
+        self.tronclass = TronclassClient(
+            rateLimiter: .shared,
+            accountProvider: { sessions.portal.userCode() },
+            accessTokenProvider: { sessions.tronclass.accessToken() },
+            cachedSessionIDProvider: { sessions.tronclass.xSessionID() },
+            onSessionID: { sid in try? sessions.tronclass.saveXSessionID(sid) }
+        )
+        self.cjh52 = Cjh52Client(
+            transport: client,
+            tokenProvider: { sessions.cjh52.token() },
+            onUnauthorized: { try? sessions.cjh52.clear() }
+        )
+    }
+
+    /// Restores paired token + cookie jar off the main thread without blocking first frame.
+    func restorePairedSession() async -> SessionState {
+        await Task.detached(priority: .userInitiated) { [sessions, client, epoch] in
+            sessions.portal.ensureLoaded()
+            client.restoreCookieJar()
+            let state = sessions.portal.state
+            if state == .loggedIn {
+                epoch.activate(nonSecretAccount: sessions.portal.userCode(), allowData: true)
+            }
+            return state
+        }.value
+    }
+}
+
 /// Application-scoped composition root. Demo data stays purely in memory.
 @MainActor
 @Observable
 final class AppGraph {
     let isDemo: Bool
     let rateLimiter = HzcuRateLimiter.shared
+    let liveServices: LiveServices?
 
+    var portalSessionState: SessionState = .loggedOut
     var theme: ThemeCustomization = ThemeCustomization(backgroundPresetID: .porcelain)
     var scheduleSlots: [ScheduleSlot] = DemoCampusData.schedule
     var courses: [CampusCourse] = DemoCampusData.courses
@@ -23,18 +86,54 @@ final class AppGraph {
     var path: [AppRoute] = []
     var searchPresented = false
     var settingsPresented = false
+    var loginPresented = false
     var inFlightCount = 0
     var readMessageIDs: Set<String> = []
     var lastErrorMessage: String?
 
     private var fetchTasks: [String: Task<Void, Never>] = [:]
 
-    init(isDemo: Bool = true) {
+    init(isDemo: Bool = true, liveServices: LiveServices? = nil) {
         self.isDemo = isDemo
+        self.liveServices = liveServices
     }
 
     static func demo() -> AppGraph {
-        AppGraph(isDemo: true)
+        AppGraph(isDemo: true, liveServices: nil)
+    }
+
+    static func withLiveServices(store: any SecureStore = KeychainSecureStore()) -> AppGraph {
+        AppGraph(isDemo: true, liveServices: LiveServices(store: store))
+    }
+
+    func restoreSessionInBackground() {
+        guard let services = liveServices else { return }
+        fetch(key: "session-restore") { [weak self] in
+            let restored = await services.restorePairedSession()
+            await MainActor.run {
+                self?.portalSessionState = restored
+            }
+        }
+    }
+
+    func loginPortal(account: String, password: String) async throws -> HzcuCasLoginResult {
+        let services = liveServices ?? LiveServices()
+        let result = try await services.casService.login(account: account, password: password)
+        services.epoch.activate(nonSecretAccount: result.userCode ?? account, allowData: true)
+        portalSessionState = .loggedIn
+        lastErrorMessage = nil
+        return result
+    }
+
+    func logoutPortal() {
+        guard let services = liveServices else {
+            portalSessionState = .loggedOut
+            return
+        }
+        services.epoch.suspendOwner()
+        try? services.sessions.clearAll()
+        services.cookieJar.clear()
+        portalSessionState = .loggedOut
     }
 
     var pendingTodoCount: Int {
@@ -160,9 +259,7 @@ final class AppGraph {
     func handleSearchAction(_ action: UnifiedSearchAction) {
         switch action {
         case let .openTab(index):
-            if let tab = MainTab(rawValue: index) {
-                selectedTab = tab
-            }
+            if let tab = MainTab(rawValue: index) { selectedTab = tab }
         case let .openRoute(routeKey):
             openRouteKey(routeKey)
         case let .openCourse(courseID):

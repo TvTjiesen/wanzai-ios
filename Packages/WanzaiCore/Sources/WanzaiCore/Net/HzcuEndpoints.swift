@@ -6,6 +6,24 @@ public enum HzcuEndpoints: Sendable {
     public static let portalHost = "iappdd.hzcu.edu.cn"
     public static let portalScheme = "http"
     public static let portalEntryPath = "/caimsmvc/hzcc.html"
+    public static let portalAppGroupPath = "/api/app/exclude/listappinfogroup/1"
+    public static let portalUnreadCountPath = "/api/app/ummessage/getmessagenoreadcount"
+    public static let portalFrequentAppsPath = "/api/app/listappinfoex"
+    public static let portalTemporaryCodePath = "/api/outh/gettemporarycode"
+    public static let portalLoginPath = "/api/outh/login"
+    public static let portalBulletinPath = "/api/app/ydmhbilllist/getbillboad"
+    public static let portalNewsGroupPath = "/api/newsapi/listnewsgroup"
+    public static let portalNewsListPath = "/api/newsapi/listnewslist"
+    public static let portalAppSearchPath = "/api/app/exclude/appinfolist"
+    public static let portalMessageGroupPath = "/api/app/ummessage/listmessagegroup"
+    public static let portalMessageListPath = "/api/app/ummessage/listmessage"
+    public static let portalBroadcastListPath = "/api/app/exclude/listMessageBroadcast"
+    public static let portalBroadcastDetailBasePath = "/api/app/exclude/listMessageBroadcastDetail"
+    public static let portalMessageReadBasePath = "/api/app/ummessage/setmessageread"
+    public static let portalMessageReadAllBasePath = "/api/app/ummessage/setallmessageread"
+    public static let portalTodoCountPath = "/api/app/ydmhbilllist/getbillboad"
+    public static let codeOK = 200
+    public static let codeUnauthorized = 401
     public static let portalBaseURL = "http://iappdd.hzcu.edu.cn/"
     public static let chaoxingHost = "courses.hzcu.edu.cn"
     public static let chaoxingCasService = "https://courses.hzcu.edu.cn/api/cas-login"
@@ -35,6 +53,14 @@ public enum HzcuEndpoints: Sendable {
         guard let raw, !raw.isEmpty else { return nil }
         if raw.hasPrefix("http://") || raw.hasPrefix("https://") { return raw }
         return portalBaseURL + raw.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
+    public static func portal(_ path: String) -> String { "\(portalScheme)://\(portalHost)\(path)" }
+    public static func hostOf(_ url: String) -> String? { URLComponents(string: url)?.host?.lowercased() }
+    public static func portalBroadcastDetailPath(id: String) -> String? { validPathComponent(id) ? portalBroadcastDetailBasePath + "/" + id : nil }
+    public static func portalMessageReadPath(id: String) -> String? { validPathComponent(id) ? portalMessageReadBasePath + "/" + id : nil }
+    public static func portalMessageReadAllPath(group: String) -> String? { validPathComponent(group) ? portalMessageReadAllBasePath + "/" + group : nil }
+    private static func validPathComponent(_ value: String) -> Bool {
+        value.range(of: #"^[A-Za-z0-9_-]{1,128}$"#, options: .regularExpression) != nil
     }
     public static func casLogin(service: String? = nil) -> String {
         var value = "\(casScheme)://\(casHost)/cas/login"

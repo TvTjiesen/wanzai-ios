@@ -36,4 +36,19 @@ final class WanzaiAppSmokeTests: XCTestCase {
         let hits = UnifiedSearchEngine().search(query: "sjjg", in: graph.searchCorpus())
         XCTAssertFalse(hits.isEmpty)
     }
+
+    func testLiveServicesRestoreUsesPairedInMemoryStore() async {
+        let store = InMemorySecureStore()
+        let graph = AppGraph.withLiveServices(store: store)
+        let services = try? XCTUnwrap(graph.liveServices)
+        XCTAssertNotNil(services)
+        try? services?.sessions.portal.savePortalSession(
+            accessToken: "demo-test-token-123456",
+            userCode: "20260001",
+            portalCookiesJSON: #"{"ca.hzcu.edu.cn":{"CASTGC":"opaque"}}"#
+        )
+        let restored = await services?.restorePairedSession()
+        XCTAssertEqual(restored, .loggedIn)
+        XCTAssertTrue(services?.cookieJar.hasCookie(host: "ca.hzcu.edu.cn", name: "CASTGC") == true)
+    }
 }

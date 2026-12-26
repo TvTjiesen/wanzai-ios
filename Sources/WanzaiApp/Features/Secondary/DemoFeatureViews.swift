@@ -336,24 +336,43 @@ struct AppearanceSettingsView: View {
 
 struct AccountsOverviewView: View {
     @Environment(AppGraph.self) private var graph
+    @State private var showLogin = false
 
-    private let sources: [(name: String, status: String)] = [
-        ("统一认证门户 (CAS)", "M2 接入 · 演示态"),
-        ("教务系统 (WKWebView)", "M2 接入 · 演示态"),
-        ("学在城院 (TronClass)", "M2 接入 · 演示态"),
-        ("CJH52 服务", "签名已就绪 · M2 接入"),
-        ("智云课堂", "可见 WKWebView 引导 · M2 接入"),
-        ("数智体育 / 智慧公寓", "M2 接入 · 演示态")
-    ]
+    private var sources: [(name: String, status: String)] {
+        [
+            ("统一认证门户 (CAS)", graph.portalSessionState == .loggedIn ? "已登录" : "未登录 · 演示态"),
+            ("教务系统 (WKWebView)", "M2 第二阶段接入"),
+            ("学在城院 (TronClass)", "协议客户端已就绪"),
+            ("CJH52 服务", "协议与签名已就绪"),
+            ("智云课堂", "可见 WKWebView 引导 · 待接入"),
+            ("数智体育 / 智慧公寓", "M2 第二阶段接入")
+        ]
+    }
 
     var body: some View {
         WanzaiSecondaryContainer(preset: graph.theme.backgroundPresetID) {
             List {
-                ForEach(sources, id: \.name) { src in
-                    LabeledContent(src.name, value: src.status)
+                Section("会话操作") {
+                    Button {
+                        showLogin = true
+                    } label: {
+                        Label("统一认证登录（CAS）", systemImage: "person.badge.key")
+                    }
+                    if graph.portalSessionState == .loggedIn {
+                        Button(role: .destructive) {
+                            graph.logoutPortal()
+                        } label: {
+                            Label("退出登录并清除 Keychain 会话", systemImage: "rectangle.portrait.and.arrow.right")
+                        }
+                    }
+                }
+                Section("六路数据源状态") {
+                    ForEach(sources, id: \.name) { src in
+                        LabeledContent(src.name, value: src.status)
+                    }
                 }
                 Section("安全边界") {
-                    Text("全应用仅保留单一 HzcuClient 与 Host 分桶 Cookie 罐；敏感凭据仅存 iOS Keychain；日志经 Redaction 强制脱敏。")
+                    Text("全应用仅保留单一 HzcuClient 与 Host 分桶 Cookie 罐；敏感凭据仅存 iOS Keychain（AfterFirstUnlockThisDeviceOnly）；日志经 Redaction 强制脱敏。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -361,6 +380,10 @@ struct AccountsOverviewView: View {
             .scrollContentBackground(.hidden)
         }
         .navigationTitle("账号源")
+        .sheet(isPresented: $showLogin) {
+            LoginSheetView()
+                .environment(graph)
+        }
     }
 }
 

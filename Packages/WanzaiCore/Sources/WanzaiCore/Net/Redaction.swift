@@ -133,4 +133,10 @@ public enum Redaction: Sendable {
         return ["authserver", "统一身份认证", "cas/login", "410 gone", "synjones-auth", "登录超时"]
             .contains { lower.contains($0.lowercased()) }
     }
+
+    public static func locationIndicatesAuthenticationFailure(_ location: String?) -> Bool {
+        guard let location else { return false }
+        let lower = location.lowercased()
+        return ["ca.hzcu.edu.cn/cas/login", "authserver", "/cas/login", "login?service="].contains { lower.contains($0) }
+    }
 }
