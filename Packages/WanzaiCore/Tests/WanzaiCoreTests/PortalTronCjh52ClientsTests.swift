@@ -92,7 +92,7 @@ final class PortalTronCjh52ClientsTests: XCTestCase {
         let client = HzcuClient(rateLimiter: limiter(), credentials: PortalTronTestCredentials(), portalBaseURL: "https://portal.test", transport: transport)
         let api = PortalApi(client: client)
 
-        let skipped = try await api.markMessageRead("")
+        let skipped = try await api.markMessageRead(id: "")
         XCTAssertFalse(skipped)
         XCTAssertTrue(transport.requests.isEmpty)
 
