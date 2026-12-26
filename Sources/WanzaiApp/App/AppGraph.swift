@@ -60,10 +60,10 @@ final class LiveServices: Sendable {
     func restorePairedSession() async -> SessionState {
         await Task.detached(priority: .userInitiated) { [sessions, client, epoch] in
             sessions.portal.ensureLoaded()
-            client.restoreCookieJar()
             let state = sessions.portal.state
             if state == .loggedIn {
                 epoch.activate(nonSecretAccount: sessions.portal.userCode(), allowData: true)
+                client.restoreCookieJar()
             }
             return state
         }.value
@@ -127,6 +127,7 @@ final class AppGraph {
         let services = liveServices ?? LiveServices()
         let result = try await services.casService.login(account: account, password: password)
         services.epoch.activate(nonSecretAccount: result.userCode ?? account, allowData: true)
+        services.client.restoreCookieJar()
         portalSessionState = .loggedIn
         lastErrorMessage = nil
         return result
