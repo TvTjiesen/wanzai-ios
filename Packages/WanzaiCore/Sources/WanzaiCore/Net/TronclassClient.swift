@@ -64,17 +64,25 @@ public final class TronclassClient: @unchecked Sendable {
         self.transport = transport; self.rateLimiter = rateLimiter; self.accountProvider = accountProvider; self.accessTokenProvider = accessTokenProvider; self.cachedSessionIDProvider = cachedSessionIDProvider; self.onSessionID = onSessionID
     }
 
+    private func currentSessionID() -> String? {
+        lock.lock(); defer { lock.unlock() }
+        return sessionID ?? cachedSessionIDProvider()
+    }
+
+    private func setSessionID(_ value: String?) {
+        lock.lock(); sessionID = value; lock.unlock()
+    }
+
     public func exchangeSessionID(forceRefresh: Bool = false) async throws -> String {
         if !forceRefresh {
-            lock.lock(); let existing = sessionID ?? cachedSessionIDProvider(); lock.unlock()
-            if let existing, !existing.isEmpty { return existing }
+            if let existing = currentSessionID(), !existing.isEmpty { return existing }
         }
         guard let account = accountProvider(), !account.isEmpty, let token = accessTokenProvider(), !token.isEmpty else { throw HzcuError.loginExpired(message: "智云课堂登录状态缺失") }
         let url = Self.baseURL + "/api/login?login=access_token"
         let req = HzcuRequest(url: url, method: "POST", jsonBody: .object(["user_name": .string(account), "access_token": .string(token)]))
         let result = try await rateLimiter.gate(path: req.rateLimitKey) { [transport] in try await transport.execute(req) }
         guard let value = result.headers["x-session-id"], !value.isEmpty else { throw HzcuError.parse(message: "智云课堂会话响应缺少标识") }
-        lock.lock(); sessionID = value; lock.unlock(); onSessionID(value)
+        setSessionID(value); onSessionID(value)
         return value
     }
 
@@ -84,7 +92,7 @@ public final class TronclassClient: @unchecked Sendable {
             let url = path.hasPrefix("http") ? path : Self.baseURL + (path.hasPrefix("/") ? path : "/" + path)
             let request = HzcuRequest(url: url, method: "GET", headers: ["X-SESSION-ID": id, "X-Requested-With": "XMLHttpRequest", "Accept": "application/json, text/plain, */*"])
             let result = try await rateLimiter.gate(path: request.rateLimitKey) { [transport] in try await transport.execute(request) }
-            if result.response.statusCode == 401 && attempt == 0 { lock.lock(); sessionID = nil; lock.unlock(); continue }
+            if result.response.statusCode == 401 && attempt == 0 { setSessionID(nil); continue }
             guard (200..<300).contains(result.response.statusCode), let json = try? JSONValue.parse(jsonString: result.response.body) else { throw HzcuError.parse(message: "智云课堂响应无效") }
             return json
         }
@@ -92,7 +100,7 @@ public final class TronclassClient: @unchecked Sendable {
     }
 
     public func todos() async throws -> JSONValue { try await getJSON(path: "/api/todos") }
-    public func myCourses(pageSize: Int = Self.defaultPageSize) async throws -> JSONValue { try await getJSON(path: "/api/my-courses?page_size=\(pageSize)") }
+    public func myCourses(pageSize: Int = TronclassClient.defaultPageSize) async throws -> JSONValue { try await getJSON(path: "/api/my-courses?page_size=\(pageSize)") }
     public func courseDetail(courseID: Int) async throws -> JSONValue { try await getJSON(path: "/api/courses/\(courseID)") }
     public func rollcalls() async throws -> JSONValue { try await getJSON(path: "/api/rollcalls") }
 }

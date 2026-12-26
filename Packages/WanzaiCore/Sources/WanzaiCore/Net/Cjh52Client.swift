@@ -11,7 +11,7 @@ public final class Cjh52Client: @unchecked Sendable {
     private let onUnauthorized: @Sendable () -> Void
     private let attachSignature: Bool
 
-    public init(transport: HzcuClient, tokenProvider: @escaping @Sendable () -> String?, appCode: String = Self.defaultAppCode, onUnauthorized: @escaping @Sendable () -> Void = {}, attachSignature: Bool = true) {
+    public init(transport: HzcuClient, tokenProvider: @escaping @Sendable () -> String?, appCode: String = Cjh52Client.defaultAppCode, onUnauthorized: @escaping @Sendable () -> Void = {}, attachSignature: Bool = true) {
         self.transport = transport; self.tokenProvider = tokenProvider; self.appCode = appCode; self.onUnauthorized = onUnauthorized; self.attachSignature = attachSignature
     }
 

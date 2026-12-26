@@ -81,7 +81,7 @@ public enum JwScoreSummarizer: Sendable {
             creditSum += credit
             creditCount += 1
 
-            let rawNumeric = item.rawScore?.trimmingCharacters(in: .whitespacesAndNewlines).flatMap(Double.init)
+            let rawNumeric = item.rawScore.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { Double($0) }
             if let score = rawNumeric ?? item.score, score.isFinite, (0...100).contains(score) {
                 scoreTimesCredit += score * credit
                 scoreCreditSum += credit

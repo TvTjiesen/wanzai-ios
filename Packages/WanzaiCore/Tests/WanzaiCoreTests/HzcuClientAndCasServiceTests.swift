@@ -25,12 +25,13 @@ private final class ClientTestTransport: HTTPTransport, @unchecked Sendable {
 
     init(_ responses: [HzcuRawResponse]) { queued = responses }
     var requests: [HzcuRequest] { lock.lock(); defer { lock.unlock() }; return recorded }
-    func execute(_ request: HzcuRequest, cookieHeader: String?, userAgent: String) async throws -> (response: HzcuRawResponse, setCookieHeaders: [String]) {
-        lock.lock()
+    private func recordAndNext(_ request: HzcuRequest) -> HzcuRawResponse {
+        lock.lock(); defer { lock.unlock() }
         recorded.append(request)
-        let response = queued.isEmpty ? HzcuRawResponse(statusCode: 200, body: "{}", requestURL: request.url) : queued.removeFirst()
-        lock.unlock()
-        return (response, [])
+        return queued.isEmpty ? HzcuRawResponse(statusCode: 200, body: "{}", requestURL: request.url) : queued.removeFirst()
+    }
+    func execute(_ request: HzcuRequest, cookieHeader: String?, userAgent: String) async throws -> (response: HzcuRawResponse, setCookieHeaders: [String]) {
+        return (recordAndNext(request), [])
     }
 }
 

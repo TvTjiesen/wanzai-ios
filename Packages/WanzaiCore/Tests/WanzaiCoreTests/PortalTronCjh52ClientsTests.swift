@@ -20,8 +20,9 @@ private final class PortalTronTestTransport: HTTPTransport, @unchecked Sendable 
     private let lock = NSLock()
     private var captured: [HzcuRequest] = []
     var requests: [HzcuRequest] { lock.lock(); defer { lock.unlock() }; return captured }
+    private func record(_ request: HzcuRequest) { lock.lock(); captured.append(request); lock.unlock() }
     func execute(_ request: HzcuRequest, cookieHeader: String?, userAgent: String) async throws -> (response: HzcuRawResponse, setCookieHeaders: [String]) {
-        lock.lock(); captured.append(request); lock.unlock()
+        record(request)
         return (HzcuRawResponse(statusCode: 200, body: #"{"success":true,"code":200,"data":[]}"#, requestURL: request.url), [])
     }
 }
@@ -30,8 +31,9 @@ private final class PortalTronTestTronTransport: TronHTTPTransport, @unchecked S
     private let lock = NSLock()
     private var captured: [HzcuRequest] = []
     var requests: [HzcuRequest] { lock.lock(); defer { lock.unlock() }; return captured }
+    private func record(_ request: HzcuRequest) { lock.lock(); captured.append(request); lock.unlock() }
     func execute(_ request: HzcuRequest) async throws -> TronHTTPResult {
-        lock.lock(); captured.append(request); lock.unlock()
+        record(request)
         if request.url.contains("/api/login?") {
             return TronHTTPResult(response: HzcuRawResponse(statusCode: 200, body: "{}", requestURL: request.url), headers: ["x-session-id": "session-test"])
         }
@@ -114,8 +116,13 @@ final class PortalTronCjh52ClientsTests: XCTestCase {
             var status: Int
             var last: HzcuRequest?
             init(status: Int, body: String) { self.status = status; self.body = body }
+            private func recordAndRead(_ request: HzcuRequest) -> (Int, String) {
+                lock.lock(); defer { lock.unlock() }
+                last = request
+                return (status, body)
+            }
             func execute(_ request: HzcuRequest, cookieHeader: String?, userAgent: String) async throws -> (response: HzcuRawResponse, setCookieHeaders: [String]) {
-                lock.lock(); last = request; let s = status; let b = body; lock.unlock()
+                let (s, b) = recordAndRead(request)
                 return (HzcuRawResponse(statusCode: s, body: b, requestURL: request.url), [])
             }
         }

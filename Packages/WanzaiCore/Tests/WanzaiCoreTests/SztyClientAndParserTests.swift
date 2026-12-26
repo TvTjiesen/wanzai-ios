@@ -13,9 +13,14 @@ private final class SztyTestTransport: HTTPTransport, @unchecked Sendable {
 
     var requests: [HzcuRequest] { lock.lock(); defer { lock.unlock() }; return recorded }
 
+    private func recordAndRead(_ request: HzcuRequest) -> HzcuRawResponse {
+        lock.lock(); defer { lock.unlock() }
+        recorded.append(request)
+        return response
+    }
+
     func execute(_ request: HzcuRequest, cookieHeader: String?, userAgent: String) async throws -> (response: HzcuRawResponse, setCookieHeaders: [String]) {
-        lock.lock(); recorded.append(request); let value = response; lock.unlock()
-        return (value, [])
+        return (recordAndRead(request), [])
     }
 }
 
