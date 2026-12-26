@@ -1,0 +1,84 @@
+name: WanzaiApp
+options:
+  bundleIdPrefix: io.github.tvtjiesen
+  deploymentTarget:
+    iOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+packages:
+  WanzaiCore:
+    path: Packages/WanzaiCore
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  WanzaiApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Sources/WanzaiApp
+    dependencies:
+      - package: WanzaiCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.tvtjiesen.wanzai
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        ENABLE_PREVIEWS: "YES"
+    info:
+      path: Sources/WanzaiApp/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: 柒合院
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSCameraUsageDescription: 用于扫描学在城院课堂签到二维码与校园二维码
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: false
+          NSExceptionDomains:
+            hzcu.edu.cn:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
+  WanzaiAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Tests/WanzaiAppTests
+    dependencies:
+      - target: WanzaiApp
+      - package: WanzaiCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.tvtjiesen.wanzai.tests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/WanzaiApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/WanzaiApp"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  WanzaiApp:
+    build:
+      targets:
+        WanzaiApp: all
+        WanzaiAppTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - WanzaiAppTests
+    archive:
+      config: Release

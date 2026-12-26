@@ -1,0 +1,27 @@
+# Xcode & SwiftPM
+*.xcodeproj/
+*.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+DerivedData/
+build/
+.build/
+.swiftpm/
+xcuserdata/
+*.xcuserstate
+*.moved-aside
+
+# Artifacts & Signing
+*.ipa
+*.xcarchive
+*.dSYM.zip
+*.dSYM
+*.p12
+*.mobileprovision
+*.cer
+.secrets/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
