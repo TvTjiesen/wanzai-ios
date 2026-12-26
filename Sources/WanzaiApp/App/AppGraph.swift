@@ -13,8 +13,10 @@ final class LiveServices: Sendable {
     let portalAPI: PortalApi
     let tronclass: TronclassClient
     let cjh52: Cjh52Client
+    let szty: SztyClient
+    let httpCache: ResponseCache
 
-    init(store: any SecureStore = KeychainSecureStore()) {
+    init(store: any SecureStore = KeychainSecureStore(), cacheDirectoryURL: URL? = nil) {
         self.store = store
         let epoch = AccountEpoch()
         self.epoch = epoch
@@ -47,6 +49,11 @@ final class LiveServices: Sendable {
             tokenProvider: { sessions.cjh52.token() },
             onUnauthorized: { try? sessions.cjh52.clear() }
         )
+        self.szty = SztyClient()
+        let dir = cacheDirectoryURL ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!.appendingPathComponent("wanzai_http_cache", isDirectory: true)
+        let cache = ResponseCache(directoryURL: dir)
+        cache.bindEpoch(epoch)
+        self.httpCache = cache
     }
 
     /// Restores paired token + cookie jar off the main thread without blocking first frame.
@@ -133,7 +140,16 @@ final class AppGraph {
         services.epoch.suspendOwner()
         try? services.sessions.clearAll()
         services.cookieJar.clear()
+        services.httpCache.clearAll()
         portalSessionState = .loggedOut
+    }
+
+    var cacheSizeBytes: Int64 {
+        liveServices?.httpCache.totalBytes() ?? 0
+    }
+
+    func clearHTTPCache() {
+        liveServices?.httpCache.clearAll()
     }
 
     var pendingTodoCount: Int {

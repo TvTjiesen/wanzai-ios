@@ -51,4 +51,12 @@ final class WanzaiAppSmokeTests: XCTestCase {
         XCTAssertEqual(restored, .loggedIn)
         XCTAssertTrue(services?.cookieJar.hasCookie(host: "ca.hzcu.edu.cn", name: "CASTGC") == true)
     }
+
+    func testM2Phase2ParsersAreReachableFromAppTarget() {
+        XCTAssertTrue(ZyFirstLoginSync.shouldPromptAfterLogin(demoMode: false, skipped: false, alreadyPrompted: false))
+        XCTAssertFalse(ZyFirstLoginSync.shouldPromptAfterLogin(demoMode: true, skipped: false, alreadyPrompted: false))
+        XCTAssertEqual(QrPayloadParser.extract(#"{"scan_code":{"scan_result":"abc"}}"#), "abc")
+        let pasted = parseSztyPaste("SPORT_API_demo_token_abc userId: 80001")
+        XCTAssertEqual(pasted.userID, 80001)
+    }
 }

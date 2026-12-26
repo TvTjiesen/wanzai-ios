@@ -65,6 +65,16 @@ struct SettingsSectionView: View {
                     Toggle("显示通知角标", isOn: $graph.theme.showNavigationBadges)
                 }
 
+                Section("存储与缓存") {
+                    LabeledContent("本地只读缓存", value: ByteCountFormatter.string(fromByteCount: graph.cacheSizeBytes, countStyle: .file))
+                    Button(role: .destructive) {
+                        graph.clearHTTPCache()
+                        WanzaiHaptics.tap()
+                    } label: {
+                        Label("清除本地缓存", systemImage: "trash")
+                    }
+                }
+
                 Section("账号与关于") {
                     NavigationLink("账号源（M2 接入）") {
                         AccountsOverviewView()

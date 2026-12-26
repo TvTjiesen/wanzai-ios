@@ -152,6 +152,8 @@ struct TronHomeDemoView: View {
 
 struct SztyDemoView: View {
     @Environment(AppGraph.self) private var graph
+    @State private var pasteInput = ""
+    @State private var parsedResult: SztyPasted?
 
     var body: some View {
         WanzaiSecondaryContainer(preset: graph.theme.backgroundPresetID) {
@@ -161,8 +163,23 @@ struct SztyDemoView: View {
                     LabeledContent("有效跑步次数", value: "未知 / —")
                     LabeledContent("体测综合等级", value: "未知 / —")
                 }
-                Section("M2 接入说明") {
-                    Text("遵循诚实状态红线：未接入真实数智体育接口前不伪造跑步里程或体测成绩，M2 将支持合规剪贴板令牌解析与只读查询。")
+                Section("合规剪贴板解析（只读）") {
+                    TextField("粘贴含 SPORT_API_ 与 userId 的文本…", text: $pasteInput, axis: .vertical)
+                        .lineLimit(2...4)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("解析 token 与数字 userId") {
+                        parsedResult = parseSztyPaste(pasteInput)
+                        pasteInput = ""
+                    }
+                    .disabled(pasteInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if let parsedResult {
+                        LabeledContent("token 识别", value: parsedResult.token == nil ? "未识别" : "已识别（长度 \(parsedResult.token?.count ?? 0)）")
+                        LabeledContent("userId 识别", value: parsedResult.userID.map(String.init) ?? "未识别（绝不猜裸数字）")
+                    }
+                }
+                Section("安全说明") {
+                    Text("数智体育客户端仅暴露 6 个只读查询接口（独立 1.8s 串行限流），不含任何写接口。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -175,6 +192,7 @@ struct SztyDemoView: View {
 
 struct ZyDemoView: View {
     @Environment(AppGraph.self) private var graph
+    @State private var showSyncSheet = false
 
     var body: some View {
         WanzaiSecondaryContainer(preset: graph.theme.backgroundPresetID) {
@@ -183,13 +201,28 @@ struct ZyDemoView: View {
                     ContentUnavailableView(
                         "尚未同步智云会话",
                         systemImage: "play.rectangle.on.rectangle",
-                        description: Text("首次真实统一认证登录后，将弹出可见官方 WKWebView 一键同步引导（支持「稍后再说」，绝不窃取或注入 Cookie）。")
+                        description: Text("点击下方按钮在可见官方 WKWebView 中完成一次统一身份认证同步，绝不窃取/注入 Cookie 或回放明文密码。")
                     )
+                    Button {
+                        showSyncSheet = true
+                    } label: {
+                        Label("打开官方 WKWebView 同步", systemImage: "safari")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(WanzaiBrand.qingdaiTeal)
                 }
             }
             .scrollContentBackground(.hidden)
         }
         .navigationTitle("智云课堂")
+        .sheet(isPresented: $showSyncSheet) {
+            WanzaiWebShellView(
+                title: "智云课堂同步",
+                urlString: ZyFirstLoginSync.loginURL,
+                dismissLabel: "稍后再说"
+            )
+        }
     }
 }
 
@@ -341,11 +374,11 @@ struct AccountsOverviewView: View {
     private var sources: [(name: String, status: String)] {
         [
             ("统一认证门户 (CAS)", graph.portalSessionState == .loggedIn ? "已登录" : "未登录 · 演示态"),
-            ("教务系统 (WKWebView)", "M2 第二阶段接入"),
+            ("教务系统 (WKWebView)", "引擎与解析器已就绪"),
             ("学在城院 (TronClass)", "协议客户端已就绪"),
             ("CJH52 服务", "协议与签名已就绪"),
-            ("智云课堂", "可见 WKWebView 引导 · 待接入"),
-            ("数智体育 / 智慧公寓", "M2 第二阶段接入")
+            ("智云课堂", "可见 WKWebView 引导已就绪"),
+            ("数智体育 / 智慧公寓", "只读客户端与解析器已就绪")
         ]
     }
 
