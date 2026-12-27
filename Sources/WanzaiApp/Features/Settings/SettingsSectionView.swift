@@ -65,6 +65,32 @@ struct SettingsSectionView: View {
                     Toggle("显示通知角标", isOn: $graph.theme.showNavigationBadges)
                 }
 
+                Section("课前提醒与灵动岛") {
+                    Button {
+                        Task { await graph.scheduleCourseReminders() }
+                    } label: {
+                        Label("开启课前提醒", systemImage: "bell.badge")
+                    }
+                    if graph.isLiveActivityRunning {
+                        Button(role: .destructive) {
+                            Task { await graph.stopLiveActivity() }
+                        } label: {
+                            Label("结束灵动岛", systemImage: "stop.circle")
+                        }
+                    } else {
+                        Button {
+                            graph.startLiveActivityPreview()
+                        } label: {
+                            Label("启动灵动岛预览", systemImage: "platter.filled.top.and.arrow.up.iphone")
+                        }
+                    }
+                    if let message = graph.lastPlatformStatusMessage {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 Section("存储与缓存") {
                     LabeledContent("本地只读缓存", value: ByteCountFormatter.string(fromByteCount: graph.cacheSizeBytes, countStyle: .file))
                     Button(role: .destructive) {

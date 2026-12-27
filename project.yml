@@ -27,6 +27,8 @@ targets:
       - path: Sources/WanzaiApp
     dependencies:
       - package: WanzaiCore
+      - target: WanzaiWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.tvtjiesen.wanzai
@@ -47,12 +49,40 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSCameraUsageDescription: 用于扫描学在城院课堂签到二维码与校园二维码
+        NSSupportsLiveActivities: true
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: false
           NSExceptionDomains:
             hzcu.edu.cn:
               NSIncludesSubdomains: true
               NSExceptionAllowsInsecureHTTPLoads: true
+  WanzaiWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Sources/WanzaiWidgets
+    dependencies:
+      - package: WanzaiCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.tvtjiesen.wanzai.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        SKIP_INSTALL: "YES"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+    info:
+      path: Sources/WanzaiWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: 柒合院小组件
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   WanzaiAppTests:
     type: bundle.unit-test
     platform: iOS
@@ -73,7 +103,34 @@ schemes:
     build:
       targets:
         WanzaiApp: all
-        WanzaiAppTests: [test]
+        WanzaiWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Sources/WanzaiWidgets
+    dependencies:
+      - package: WanzaiCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.tvtjiesen.wanzai.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+        SKIP_INSTALL: "YES"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+    info:
+      path: Sources/WanzaiWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: 柒合院小组件
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  WanzaiAppTests: [test]
     run:
       config: Debug
     test:

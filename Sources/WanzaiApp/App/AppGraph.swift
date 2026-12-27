@@ -91,9 +91,16 @@ final class AppGraph {
     var isDemo: Bool
     let rateLimiter = HzcuRateLimiter.shared
     let liveServices: LiveServices?
+    let themeStore: ThemePreferencesStore
+    let reminderService = LocalReminderService()
+    let liveActivityService = LiveActivityService()
 
     var portalSessionState: SessionState = .loggedOut
-    var theme: ThemeCustomization = ThemeCustomization(backgroundPresetID: .porcelain)
+    var theme: ThemeCustomization {
+        didSet {
+            themeStore.save(theme)
+        }
+    }
     var scheduleSlots: [ScheduleSlot] = DemoCampusData.schedule
     var courses: [CampusCourse] = DemoCampusData.courses
     var todoBoard: TodoBoard = DemoCampusData.todos
@@ -114,12 +121,21 @@ final class AppGraph {
     var liveUnreadCount: Int?
     var lastScannedRollcallCode: String?
     var dataStatusBanner: String?
+    var lastPlatformStatusMessage: String?
+    var isLiveActivityRunning = false
 
     private var fetchTasks: [String: Task<Void, Never>] = [:]
 
-    init(isDemo: Bool = true, liveServices: LiveServices? = nil) {
+    init(
+        isDemo: Bool = true,
+        liveServices: LiveServices? = nil,
+        themeStore: ThemePreferencesStore = ThemePreferencesStore(defaults: InMemoryKeyValueDefaults())
+    ) {
         self.isDemo = isDemo
         self.liveServices = liveServices
+        self.themeStore = themeStore
+        let loaded = themeStore.load()
+        self.theme = loaded == ThemeCustomization() ? ThemeCustomization(backgroundPresetID: .porcelain) : loaded
     }
 
     static func demo() -> AppGraph {
@@ -280,6 +296,46 @@ final class AppGraph {
         }
         lastScannedRollcallCode = code
         return code
+    }
+
+    func scheduleCourseReminders(leadMinutes: Int = 15) async {
+        let granted = await reminderService.requestAuthorizationIfNeeded()
+        guard granted else {
+            lastPlatformStatusMessage = "未获得通知权限，请在系统设置中开启通知。"
+            return
+        }
+        let plans = CourseReminderPlanner.buildPlans(
+            slots: scheduleSlots,
+            week: effectiveTeachingWeek.week,
+            leadMinutes: leadMinutes
+        )
+        let count = await reminderService.schedule(plans: plans)
+        lastPlatformStatusMessage = count > 0 ? "已安排 \(count) 条课前提醒（提前 \(leadMinutes) 分钟）。" : "本周暂无可调度的未来课程提醒。"
+    }
+
+    func startLiveActivityPreview() {
+        guard let slot = todaySlots().first else {
+            lastPlatformStatusMessage = "今日无课程，暂未启动灵动岛。"
+            return
+        }
+        let started = liveActivityService.start(
+            courseID: slot.courseID,
+            termLabel: DemoCampusData.demoTermLabel,
+            courseName: slot.courseName,
+            room: slot.room,
+            timeLabel: slot.timeLabel,
+            sectionLabel: slot.sectionLabel,
+            statusText: isDemo ? "演示预览" : "即将上课",
+            progress: 0.25
+        )
+        isLiveActivityRunning = started
+        lastPlatformStatusMessage = started ? "已启动灵动岛实时活动。" : "无法启动灵动岛（请确认系统已开启实时活动权限）。"
+    }
+
+    func stopLiveActivity() async {
+        await liveActivityService.endAll()
+        isLiveActivityRunning = false
+        lastPlatformStatusMessage = "已结束灵动岛实时活动。"
     }
 
     var cacheSizeBytes: Int64 {

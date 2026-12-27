@@ -136,4 +136,24 @@ final class WanzaiAppSmokeTests: XCTestCase {
         XCTAssertNil(graph.handleScannedQrPayload(#"{"unrelated":"value"}"#))
         XCTAssertEqual(graph.lastScannedRollcallCode, "code-42")
     }
+
+    func testThemePreferencePersistsAndReminderPlannerRunsInAppTarget() {
+        let defaults = InMemoryKeyValueDefaults()
+        let store = ThemePreferencesStore(defaults: defaults)
+        let graph = AppGraph(isDemo: true, liveServices: nil, themeStore: store)
+        graph.theme.backgroundPresetID = .lake
+        graph.theme.manualTeachingWeek = 9
+
+        let reloaded = AppGraph(isDemo: true, liveServices: nil, themeStore: store)
+        XCTAssertEqual(reloaded.theme.backgroundPresetID, .lake)
+        XCTAssertEqual(reloaded.theme.manualTeachingWeek, 9)
+
+        let reference = Date(timeIntervalSince1970: 1_700_000_000)
+        let plans = CourseReminderPlanner.buildPlans(
+            slots: graph.scheduleSlots,
+            week: DemoCampusData.demoCurrentWeek,
+            referenceDate: reference
+        )
+        XCTAssertTrue(plans.allSatisfy { $0.fireDate > reference })
+    }
 }
