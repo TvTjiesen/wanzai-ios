@@ -35,7 +35,7 @@ struct TimetableSectionView: View {
                         Spacer()
                         Button { showWeekend.toggle() } label: {
                             Text("周末").font(.caption.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 9)
-                                .background(showWeekend ? WanzaiBrand.qingdaiTeal.opacity(0.18) : .thinMaterial, in: Capsule())
+                                .background(showWeekend ? AnyShapeStyle(WanzaiBrand.qingdaiTeal.opacity(0.18)) : AnyShapeStyle(.thinMaterial), in: Capsule())
                         }.buttonStyle(.plain).accessibilityLabel("显示周末")
                         WanzaiFloatingActionCircle(systemImage: "magnifyingglass", accessibilityLabel: "搜索课表") { graph.searchPresented = true }
                     }
