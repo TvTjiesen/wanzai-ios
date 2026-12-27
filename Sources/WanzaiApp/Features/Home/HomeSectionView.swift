@@ -152,6 +152,7 @@ struct HomeSectionView: View {
                 }
             }
             .buttonStyle(WanzaiPressScaleButtonStyle())
+            .accessibilityIdentifier("card-todos")
             .matchedTransitionSource(id: "card-todos", in: zoomNamespace)
 
             Button {
@@ -174,6 +175,7 @@ struct HomeSectionView: View {
                 }
             }
             .buttonStyle(WanzaiPressScaleButtonStyle())
+            .accessibilityIdentifier("card-rollcall")
             .matchedTransitionSource(id: "card-rollcall", in: zoomNamespace)
         }
     }

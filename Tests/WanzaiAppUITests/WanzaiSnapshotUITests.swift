@@ -69,7 +69,7 @@ final class WanzaiSnapshotUITests: XCTestCase {
         snap("01-home-light")
 
         // 02: Home Status Orb (long-press to reveal real status popover)
-        let orb = app.descendants(matching: .any)["首页状态球"].firstMatch
+        let orb = app.descendants(matching: .any)["ai-ball-orb"].firstMatch
         if orb.waitForExistence(timeout: 3) {
             orb.press(forDuration: 0.8)
             snap("02-home-ball-status")
@@ -92,7 +92,7 @@ final class WanzaiSnapshotUITests: XCTestCase {
         }
 
         // 04: Todo Board zoom card
-        let todoCard = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "待办")).firstMatch
+        let todoCard = app.buttons["card-todos"].firstMatch
         if todoCard.waitForExistence(timeout: 3) {
             todoCard.tap()
             _ = app.navigationBars["待办看板"].waitForExistence(timeout: 4)

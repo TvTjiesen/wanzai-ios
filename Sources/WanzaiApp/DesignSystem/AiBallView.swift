@@ -78,23 +78,25 @@ public struct AiBallView: View {
                     }
                 }
             }
-            if showingStatus {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(observation.phase.displayTitle).font(.caption.weight(.semibold))
-                    Text(statusSummary).font(.caption2).lineLimit(3)
-                }.padding(11).frame(maxWidth: 190, alignment: .leading).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .offset(x: -56, y: -diameter * 1.05).transition(.scale(scale: 0.92).combined(with: .opacity)).zIndex(20).allowsHitTesting(false)
-            }
         }
         .frame(width: diameter, height: diameter)
         .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
         .offset(dragOffset)
         .contentShape(Circle())
-        .highPriorityGesture(
-            LongPressGesture(minimumDuration: 0.45)
-                .onEnded { _ in showStatus() }
-        )
-        .gesture(dragGesture)
+        .popover(isPresented: $showingStatus, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(observation.phase.displayTitle)
+                    .font(.subheadline.weight(.semibold))
+                Text(statusSummary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .frame(maxWidth: 230, alignment: .leading)
+            .presentationCompactAdaptation(.popover)
+        }
+        .onLongPressGesture(minimumDuration: 0.45, maximumDistance: 12, perform: showStatus)
         .simultaneousGesture(TapGesture(count: 2).onEnded { doubleTap() })
         .simultaneousGesture(
             SpatialTapGesture(count: 1).onEnded { event in
@@ -105,7 +107,9 @@ public struct AiBallView: View {
                 }
             }
         )
+        .gesture(dragGesture)
         .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("ai-ball-orb")
         .accessibilityLabel("首页状态球")
         .accessibilityValue("\(observation.phase.displayTitle)，\(statusSummary)")
         .accessibilityHint("点按互动，双击旋转，拖动回弹，长按查看真实状态")
@@ -113,7 +117,7 @@ public struct AiBallView: View {
     }
 
     private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 8).onChanged { value in
+        DragGesture(minimumDistance: 10).onChanged { value in
             var offset = value.translation
             let distance = hypot(offset.width, offset.height)
             if distance > 12 { let factor = 12 / distance; offset = CGSize(width: offset.width * factor, height: offset.height * factor) }

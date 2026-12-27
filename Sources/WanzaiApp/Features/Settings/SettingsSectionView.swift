@@ -166,9 +166,13 @@ struct QuickActionsEditorView: View {
                     .buttonStyle(.plain)
                 }
             } header: {
-                Text("已选 \(graph.theme.homeQuickActions.count) / 4 项")
-            } footer: {
-                Text("选择固定在首页「此刻」卡片下方的 4 个常用快捷入口，改动会自动持久化。")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("已选 \(graph.theme.homeQuickActions.count) / 4 项")
+                    Text("固定在首页「此刻」卡片下方，改动自动保存。")
+                        .font(.caption2)
+                        .textCase(nil)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section {

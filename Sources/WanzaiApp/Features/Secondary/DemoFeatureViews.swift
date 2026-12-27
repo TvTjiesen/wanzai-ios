@@ -355,7 +355,7 @@ struct AppearanceSettingsView: View {
                     WanzaiGlassCard(cornerRadius: 24, padding: 16) {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("此刻 · Liquid Glass")
+                                Text("此刻 · 液态玻璃")
                                     .font(.headline)
                                 Text(graph.theme.backgroundPresetID.displayName)
                                     .font(.caption)
