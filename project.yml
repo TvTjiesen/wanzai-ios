@@ -103,34 +103,7 @@ schemes:
     build:
       targets:
         WanzaiApp: all
-        WanzaiWidgets:
-    type: app-extension
-    platform: iOS
-    deploymentTarget: "26.0"
-    sources:
-      - path: Sources/WanzaiWidgets
-    dependencies:
-      - package: WanzaiCore
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.tvtjiesen.wanzai.widgets
-        TARGETED_DEVICE_FAMILY: "1"
-        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
-        SKIP_INSTALL: "YES"
-        APPLICATION_EXTENSION_API_ONLY: "YES"
-        LD_RUNPATH_SEARCH_PATHS:
-          - "$(inherited)"
-          - "@executable_path/Frameworks"
-          - "@executable_path/../../Frameworks"
-    info:
-      path: Sources/WanzaiWidgets/Info.plist
-      properties:
-        CFBundleDisplayName: 柒合院小组件
-        CFBundleShortVersionString: "$(MARKETING_VERSION)"
-        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension
-  WanzaiAppTests: [test]
+        WanzaiAppTests: [test]
     run:
       config: Debug
     test:
