@@ -26,22 +26,26 @@ public struct FocusGlassCardContainer<Content: View>: View {
     private let cornerRadius: CGFloat
     private let isFetching: Bool
     private let isError: Bool
+    private let backingColor: Color?
     private let content: Content
 
-    public init(cornerRadius: CGFloat = 38, isFetching: Bool = false, isError: Bool = false, @ViewBuilder content: () -> Content) {
+    public init(cornerRadius: CGFloat = 38, isFetching: Bool = false, isError: Bool = false, backingColor: Color? = nil, @ViewBuilder content: () -> Content) {
         self.cornerRadius = cornerRadius
         self.isFetching = isFetching
         self.isError = isError
+        self.backingColor = backingColor
         self.content = content()
     }
 
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let rimTint: Color = isError ? Color(hex: 0xD47D73) : WanzaiBrand.qingdaiTeal
+        let fallbackBacking: Color = backingColor ?? (colorScheme == .dark ? Color(hex: 0x1D2224) : Color(hex: 0xFBFCFE))
         content
+            .background(fallbackBacking.opacity(colorScheme == .dark ? 0.56 : 0.74), in: shape)
             .glassEffect(.regular, in: shape)
             .overlay {
-                shape.strokeBorder(.white.opacity(colorScheme == .dark ? 0.18 : 0.32), lineWidth: 0.8)
+                shape.strokeBorder(.white.opacity(colorScheme == .dark ? 0.18 : 0.42), lineWidth: 0.8)
                     .allowsHitTesting(false)
             }
             .overlay {

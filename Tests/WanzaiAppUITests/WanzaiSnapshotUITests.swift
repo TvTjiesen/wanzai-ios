@@ -113,7 +113,7 @@ final class WanzaiSnapshotUITests: XCTestCase {
         }
 
         // 07-08: Notify (Broadcast & Messages)
-        if tapTab("通知", in: app) {
+        if tapTab("消息", in: app) {
             snap("07-notify-broadcast")
             if tapSegment("消息", in: app) {
                 snap("08-notify-messages")
@@ -126,31 +126,21 @@ final class WanzaiSnapshotUITests: XCTestCase {
         }
 
         // 10-12: Settings, Quick Actions Editor & Appearance Preview
-        if tapTab("首页", in: app) {
-            let settingsButton = app.buttons["设置"].firstMatch
-            if settingsButton.waitForExistence(timeout: 4) {
-                settingsButton.tap()
-                _ = app.navigationBars["设置"].waitForExistence(timeout: 4)
-                snap("10-settings")
+        if tapTab("设置", in: app) {
+            snap("10-settings")
 
-                let quickEntry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "首页快捷入口")).firstMatch
-                if quickEntry.waitForExistence(timeout: 3) {
-                    quickEntry.tap()
-                    snap("11-quick-actions-editor")
-                    tapBack(in: app)
-                }
+            let quickEntry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "首页快捷入口")).firstMatch
+            if quickEntry.waitForExistence(timeout: 3) {
+                quickEntry.tap()
+                snap("11-quick-actions-editor")
+                tapBack(in: app)
+            }
 
-                let appearance = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "外观预览与说明")).firstMatch
-                if appearance.waitForExistence(timeout: 3) {
-                    appearance.tap()
-                    snap("12-appearance-preview")
-                    tapBack(in: app)
-                }
-
-                let done = app.buttons["完成"].firstMatch
-                if done.waitForExistence(timeout: 3) {
-                    done.tap()
-                }
+            let appearance = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "外观预览与说明")).firstMatch
+            if appearance.waitForExistence(timeout: 3) {
+                appearance.tap()
+                snap("12-appearance-preview")
+                tapBack(in: app)
             }
         }
     }
@@ -168,7 +158,7 @@ final class WanzaiSnapshotUITests: XCTestCase {
             }
             snap("14-timetable-dark")
         }
-        if tapTab("通知", in: app) {
+        if tapTab("消息", in: app) {
             snap("15-notify-dark")
         }
         if tapTab("应用", in: app) {

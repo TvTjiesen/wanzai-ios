@@ -8,7 +8,6 @@ struct AppsSectionView: View {
     @State private var scanMessage: String?
     @State private var selectedApp: PortalAppEntry?
     @State private var scannerPresented = false
-    @State private var searchText = ""
     @State private var organizing = false
 
     private let nativeServices: [(title: String, subtitle: String, icon: String, color: Color, route: AppRoute)] = [
@@ -29,15 +28,11 @@ struct AppsSectionView: View {
     private var webApps: [PortalAppEntry] {
         var seen = Set(nativeServices.map(\.title))
         return graph.appGroups.flatMap(\.apps).filter { seen.insert($0.name).inserted }
-            .filter { searchText.isEmpty || $0.name.localizedCaseInsensitiveContains(searchText) || $0.subtitle.localizedCaseInsensitiveContains(searchText) }
     }
 
-    private var filteredNative: [(title: String, subtitle: String, icon: String, color: Color, route: AppRoute)] {
-        nativeServices.filter { searchText.isEmpty || $0.title.localizedCaseInsensitiveContains(searchText) || $0.subtitle.localizedCaseInsensitiveContains(searchText) }
-    }
-
-    private var pinnedApps: [PortalAppEntry] {
-        webApps.filter { pinned.contains(String($0.id)) }.filter { !pinned.contains($0.name) }
+    private var commonServices: [(title: String, subtitle: String, icon: String, color: Color, route: AppRoute)] {
+        let userPinned = nativeServices.filter { pinned.contains($0.title) }
+        return userPinned.isEmpty ? Array(nativeServices.prefix(4)) : userPinned
     }
 
     var body: some View {
@@ -72,36 +67,45 @@ struct AppsSectionView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("常用").font(.title3.bold())
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 14) {
-                            ForEach(Array(nativeServices.prefix(4)), id: \.title) { service in
+                            ForEach(commonServices, id: \.title) { service in
                                 Button {
                                     if organizing { togglePinnedName(service.title) } else { graph.path.append(service.route) }
                                 } label: {
                                     VStack(spacing: 7) {
                                         Image(systemName: service.icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(.white)
                                             .frame(width: 52, height: 52).background(service.color.gradient, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                                            .overlay(alignment: .topTrailing) { if pinned.contains(service.title) { Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundStyle(.white).offset(x: 4, y: -4) } }
+                                            .overlay(alignment: .topTrailing) {
+                                                if organizing || pinned.contains(service.title) {
+                                                    Image(systemName: pinned.contains(service.title) ? "checkmark.circle.fill" : "plus.circle.fill")
+                                                        .font(.system(size: 15)).foregroundStyle(.white, WanzaiBrand.qingdaiTeal).offset(x: 4, y: -4)
+                                                }
+                                            }
                                         Text(service.title).font(.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
                                     }.frame(maxWidth: .infinity)
                                 }.buttonStyle(.plain).accessibilityHint(organizing ? "点按切换常用状态" : service.subtitle)
                             }
                         }
                     }
-                    if !filteredNative.isEmpty {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("原生应用").font(.title3.bold())
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 14) {
-                                ForEach(filteredNative, id: \.title) { service in
-                                    Button {
-                                        WanzaiHaptics.tap()
-                                        graph.path.append(service.route)
-                                    } label: {
-                                        VStack(spacing: 7) {
-                                            Image(systemName: service.icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(.white)
-                                                .frame(width: 52, height: 52).background(service.color.gradient, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-                                            Text(service.title).font(.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
-                                        }.frame(maxWidth: .infinity)
-                                    }.buttonStyle(.plain).accessibilityHint(service.subtitle)
-                                }
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("原生应用").font(.title3.bold())
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 14) {
+                            ForEach(nativeServices, id: \.title) { service in
+                                Button {
+                                    WanzaiHaptics.tap()
+                                    if organizing { togglePinnedName(service.title) } else { graph.path.append(service.route) }
+                                } label: {
+                                    VStack(spacing: 7) {
+                                        Image(systemName: service.icon).font(.system(size: 21, weight: .semibold)).foregroundStyle(.white)
+                                            .frame(width: 52, height: 52).background(service.color.gradient, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                                            .overlay(alignment: .topTrailing) {
+                                                if organizing {
+                                                    Image(systemName: pinned.contains(service.title) ? "checkmark.circle.fill" : "plus.circle.fill")
+                                                        .font(.system(size: 15)).foregroundStyle(.white, pinned.contains(service.title) ? WanzaiBrand.qingdaiTeal : .secondary).offset(x: 4, y: -4)
+                                                }
+                                            }
+                                        Text(service.title).font(.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
+                                    }.frame(maxWidth: .infinity)
+                                }.buttonStyle(.plain).accessibilityHint(organizing ? "点按固定或取消固定到常用" : service.subtitle)
                             }
                         }
                     }
@@ -114,7 +118,7 @@ struct AppsSectionView: View {
                         }
                     }
                 }
-                    .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 96)
+                    .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 28)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -140,14 +144,6 @@ struct AppsSectionView: View {
     }
 
     @ViewBuilder
-    private func appSection(_ title: String, icon: String, apps: [PortalAppEntry]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: icon).font(.title3.bold())
-            appGrid(apps)
-        }
-    }
-
-    @ViewBuilder
     private func appGrid(_ apps: [PortalAppEntry]) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 14) {
             ForEach(apps) { app in
@@ -157,7 +153,11 @@ struct AppsSectionView: View {
                     VStack(spacing: 7) {
                         Image(systemName: app.symbolName).font(.system(size: 21, weight: .semibold)).foregroundStyle(WanzaiBrand.qingdaiTeal)
                             .frame(width: 52, height: 52).background(WanzaiBrand.qingdaiTeal.opacity(0.12), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-                        .overlay(alignment: .topTrailing) { if pinned.contains(String(app.id)) { Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundStyle(WanzaiBrand.qingdaiTeal).offset(x: 4, y: -4) } }
+                            .overlay(alignment: .topTrailing) {
+                                if pinned.contains(String(app.id)) {
+                                    Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundStyle(WanzaiBrand.qingdaiTeal).offset(x: 4, y: -4)
+                                }
+                            }
                         Text(app.name).font(.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
                     }.frame(maxWidth: .infinity)
                 }.buttonStyle(.plain).accessibilityHint(organizing ? "点按切换常用状态" : app.subtitle)
@@ -170,17 +170,6 @@ struct AppsSectionView: View {
         if let key = app.routeKey, !key.isEmpty, ["jw", "tronclass", "timetable", "messages", "appearance"].contains(key) {
             graph.openRouteKey(key)
         } else { selectedApp = app }
-    }
-
-    private func appTile(_ app: PortalAppEntry) -> some View {
-        Button { if organizing { togglePinned(app) } else { open(app) } } label: {
-            VStack(spacing: 7) {
-                Image(systemName: app.symbolName).font(.system(size: 21, weight: .semibold)).foregroundStyle(WanzaiBrand.qingdaiTeal)
-                    .frame(width: 52, height: 52).background(WanzaiBrand.qingdaiTeal.opacity(0.12), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    .overlay(alignment: .topTrailing) { if pinned.contains(String(app.id)) { Image(systemName: "checkmark.circle.fill").font(.system(size: 15)).foregroundStyle(WanzaiBrand.qingdaiTeal).offset(x: 4, y: -4) } }
-                Text(app.name).font(.caption.weight(.medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
-            }.frame(maxWidth: .infinity)
-        }.buttonStyle(.plain).accessibilityHint(organizing ? "点按切换常用状态" : app.subtitle)
     }
 
     private func togglePinnedName(_ name: String) {

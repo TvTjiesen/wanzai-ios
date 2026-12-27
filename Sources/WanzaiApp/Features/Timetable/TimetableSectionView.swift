@@ -8,7 +8,7 @@ struct TimetableSectionView: View {
     @State private var displayMode = 0
     @State private var selectedDay = 1
     @State private var didInitializeDay = false
-    @State private var selectedCourse: CampusCourse?
+    @State private var selectedSlot: ScheduleSlot?
     @State private var weekPickerPresented = false
 
     private let dayNames = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
@@ -26,36 +26,39 @@ struct TimetableSectionView: View {
             WanzaiPageBackground(preset: graph.theme.backgroundPresetID)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 10) {
+                        AiBallView(observation: graph.ballObservation, diameter: 34, statusSummary: graph.ballStatusSummary)
+                        VStack(alignment: .leading, spacing: 2) {
                             Text("课表").font(.largeTitle.bold())
                             Text("\(DemoCampusData.demoTermLabel) · 第 \(weekInfo.week) 周\(weekInfo.isManual ? "（手动）" : "（自动）")")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button { showWeekend.toggle() } label: {
-                            Text("周末").font(.caption.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 9)
-                                .background(showWeekend ? AnyShapeStyle(WanzaiBrand.qingdaiTeal.opacity(0.18)) : AnyShapeStyle(.thinMaterial), in: Capsule())
-                        }.buttonStyle(.plain).accessibilityLabel("显示周末")
                         WanzaiFloatingActionCircle(systemImage: "magnifyingglass", accessibilityLabel: "搜索课表") { graph.searchPresented = true }
                     }
-                    WanzaiGlassCard(cornerRadius: 20, padding: 8) {
-                        HStack(spacing: 10) {
-                            Button { graph.theme.manualTeachingWeek = max(1, weekInfo.week - 1) } label: { Image(systemName: "chevron.left").frame(width: 30, height: 34) }
-                                .accessibilityLabel("上一周")
-                            Button { weekPickerPresented = true } label: {
-                                Text("第 \(weekInfo.week) 周").font(.subheadline.weight(.semibold)).frame(minWidth: 72)
-                            }.buttonStyle(.plain).accessibilityLabel("选择教学周")
-                            Button { graph.theme.manualTeachingWeek = min(25, weekInfo.week + 1) } label: { Image(systemName: "chevron.right").frame(width: 30, height: 34) }
-                                .accessibilityLabel("下一周")
-                            Spacer(minLength: 4)
-                            Button("今天") { graph.theme.manualTeachingWeek = nil; selectedDay = today }
-                                .font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 7)
-                                .background(weekInfo.week == DemoCampusData.demoCurrentWeek && selectedDay == today ? WanzaiBrand.qingdaiTeal.opacity(0.18) : Color.clear, in: Capsule())
+                    WanzaiGlassCard(cornerRadius: 20, padding: 10) {
+                        VStack(spacing: 10) {
+                            HStack(spacing: 8) {
+                                Button { graph.theme.manualTeachingWeek = max(1, weekInfo.week - 1) } label: { Image(systemName: "chevron.left").frame(width: 28, height: 30) }
+                                    .accessibilityLabel("上一周")
+                                Button { weekPickerPresented = true } label: {
+                                    Text("第 \(weekInfo.week) 周").font(.subheadline.weight(.semibold)).frame(minWidth: 68)
+                                }.buttonStyle(.plain).accessibilityLabel("选择教学周")
+                                Button { graph.theme.manualTeachingWeek = min(25, weekInfo.week + 1) } label: { Image(systemName: "chevron.right").frame(width: 28, height: 30) }
+                                    .accessibilityLabel("下一周")
+                                Spacer(minLength: 4)
+                                Button { showWeekend.toggle() } label: {
+                                    Text("周末").font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 6)
+                                        .background(showWeekend ? AnyShapeStyle(WanzaiBrand.qingdaiTeal.opacity(0.18)) : AnyShapeStyle(.thinMaterial), in: Capsule())
+                                }.buttonStyle(.plain).accessibilityLabel("显示周末")
+                                Button("今天") { graph.theme.manualTeachingWeek = nil; selectedDay = today }
+                                    .font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 6)
+                                    .background(weekInfo.week == DemoCampusData.demoCurrentWeek && selectedDay == today ? WanzaiBrand.qingdaiTeal.opacity(0.18) : Color.clear, in: Capsule())
+                            }
                             Picker("视图模式", selection: $displayMode) {
                                 Text("整周").tag(0)
                                 Text("按天").tag(1)
-                            }.pickerStyle(.segmented).frame(width: 138)
+                            }.pickerStyle(.segmented)
                         }
                     }
                     if displayMode == 0 {
@@ -65,7 +68,7 @@ struct TimetableSectionView: View {
                         dayListView(slots: graph.slots(forDay: selectedDay, inWeek: weekInfo.week), emptyLabel: "第 \(weekInfo.week) 周\(dayNames[max(0, min(6, selectedDay - 1))])无排课")
                     }
                 }
-                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 96)
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 28)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -86,7 +89,7 @@ struct TimetableSectionView: View {
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { weekPickerPresented = false } } }
             }.presentationDetents([.medium, .large])
         }
-        .sheet(item: $selectedCourse) { course in courseDetailSheet(course) }
+        .sheet(item: $selectedSlot) { slot in slotDetailSheet(slot) }
     }
 
     private func matrixView(week: Int, days: [Int], maxPeriod: Int, today: Int) -> some View {
@@ -161,7 +164,7 @@ struct TimetableSectionView: View {
 
     private func courseBlock(_ slot: ScheduleSlot, rows: Int) -> some View {
         let style = WanzaiCoursePalette.style(for: slot.courseID, isDark: colorScheme == .dark)
-        return Button { selectedCourse = graph.courses.first(where: { $0.id == slot.courseID }) } label: {
+        return Button { selectedSlot = slot } label: {
             GeometryReader { proxy in
                 HStack(spacing: 0) {
                     RoundedRectangle(cornerRadius: 2).fill(style.spine).frame(width: 3)
@@ -198,7 +201,7 @@ struct TimetableSectionView: View {
                 ContentUnavailableView(emptyLabel, systemImage: "calendar", description: Text("切换上方周次或星期可浏览其他课程安排。")).padding(.vertical, 36)
             } else {
                 ForEach(slots) { slot in
-                    Button { selectedCourse = graph.courses.first(where: { $0.id == slot.courseID }) } label: {
+                    Button { selectedSlot = slot } label: {
                         let style = WanzaiCoursePalette.style(for: slot.courseID, isDark: colorScheme == .dark)
                         HStack(spacing: 12) {
                             RoundedRectangle(cornerRadius: 2).fill(style.spine).frame(width: 4)
@@ -234,28 +237,41 @@ struct TimetableSectionView: View {
         return periodTimes.indices.contains(period - 1) ? periodTimes[period - 1] : ""
     }
 
-    private func courseDetailSheet(_ course: CampusCourse) -> some View {
-        NavigationStack {
+    private func slotDetailSheet(_ slot: ScheduleSlot) -> some View {
+        let course = graph.courses.first(where: { $0.id == slot.courseID })
+        return NavigationStack {
             List {
-                Section("课程信息") {
-                    LabeledContent("课程代码", value: course.courseCode)
-                    LabeledContent("教学班", value: course.teachingClass)
-                    LabeledContent("开课学院", value: course.department)
-                    LabeledContent("学分", value: course.credit)
-                    LabeledContent("教师", value: course.teachers)
-                    LabeledContent("学期", value: course.semesterName)
+                Section("本次安排") {
+                    LabeledContent("时间", value: slot.timeLabel)
+                    LabeledContent("节次", value: slot.sectionLabel)
+                    LabeledContent("教室", value: slot.room)
+                    LabeledContent("教师", value: slot.teacher)
+                    LabeledContent("周次", value: "第\(slot.weekStart)–\(slot.weekEnd)周")
+                    LabeledContent("来源", value: slot.sourceLabel)
                 }
-                if let slot = graph.scheduleSlots.first(where: { $0.courseID == course.id }) {
-                    Section("本次安排") {
-                        LabeledContent("时间", value: slot.timeLabel)
-                        LabeledContent("节次", value: slot.sectionLabel)
-                        LabeledContent("教室", value: slot.room)
-                        LabeledContent("教师", value: slot.teacher)
-                        LabeledContent("周次", value: "第\(slot.weekStart)–\(slot.weekEnd)周")
+                if let course {
+                    Section("课程信息") {
+                        LabeledContent("课程代码", value: course.courseCode)
+                        LabeledContent("教学班", value: course.teachingClass)
+                        LabeledContent("开课学院", value: course.department)
+                        LabeledContent("学分", value: course.credit)
+                        LabeledContent("学期", value: course.semesterName)
+                    }
+                    Section {
+                        Button("打开课程详情") {
+                            graph.path.append(.courseDetail(course.id))
+                            selectedSlot = nil
+                        }
                     }
                 }
-                Section { Button("打开课程详情") { graph.path.append(.courseDetail(course.id)); selectedCourse = nil } }
-            }.navigationTitle(course.name).toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { selectedCourse = nil } } }
-        }.presentationDetents([.medium, .large])
+            }
+            .navigationTitle(slot.courseName)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { selectedSlot = nil }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

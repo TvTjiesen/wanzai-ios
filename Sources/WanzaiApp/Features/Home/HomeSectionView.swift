@@ -38,7 +38,7 @@ struct HomeSectionView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 96)
+                .padding(.bottom, 28)
             }
             .refreshable { await graph.refreshIfLive() }
         }
@@ -46,10 +46,13 @@ struct HomeSectionView: View {
     }
 
     private var headerBar: some View {
-        HStack {
+        HStack(spacing: 8) {
+            Text("柒合院")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(skyInk.opacity(0.92))
             Text(graph.isDemo ? "演示" : (graph.lastErrorMessage != nil ? "缓存回退" : "已连接"))
                 .font(.caption.weight(.medium))
-                .padding(.horizontal, 11).padding(.vertical, 7)
+                .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(.regularMaterial, in: Capsule())
             Spacer()
             WanzaiFloatingActionCircle(systemImage: "magnifyingglass", accessibilityLabel: "搜索") {
@@ -73,7 +76,12 @@ struct HomeSectionView: View {
             .offset(x: parallaxOffset.width * 0.4, y: parallaxOffset.height * 0.4)
 
             ZStack(alignment: .topLeading) {
-                FocusGlassCardContainer(cornerRadius: 38, isFetching: graph.inFlightCount > 0, isError: graph.lastErrorMessage != nil) {
+                FocusGlassCardContainer(
+                    cornerRadius: 38,
+                    isFetching: graph.inFlightCount > 0,
+                    isError: graph.lastErrorMessage != nil,
+                    backingColor: WanzaiBackgroundPalette.palette(for: graph.theme.backgroundPresetID).cardSurface(for: colorScheme)
+                ) {
                     VStack(alignment: .leading, spacing: 10) {
                         shoulderStatus
                         focusRow
@@ -104,50 +112,83 @@ struct HomeSectionView: View {
         .frame(maxWidth: .infinity, minHeight: 46, alignment: .topLeading)
     }
 
+    private struct FocusState {
+        let slot: ScheduleSlot?
+        let isOngoing: Bool
+        let minutesRemaining: Int?
+        let fraction: Double
+        let allEndedToday: Bool
+    }
+
+    private var currentFocus: FocusState {
+        let now = Date()
+        let cal = Calendar.current
+        func parseTime(_ text: Substring?) -> Date? {
+            guard let text else { return nil }
+            let comps = text.trimmingCharacters(in: .whitespaces).split(separator: ":")
+            guard comps.count >= 2, let h = Int(comps[0]), let m = Int(comps[1]) else { return nil }
+            return cal.date(bySettingHour: h, minute: m, second: 0, of: now)
+        }
+        var upcoming: (ScheduleSlot, Date)?
+        for slot in todaySlots {
+            let parts = slot.timeLabel.split(whereSeparator: { $0 == "-" || $0 == "–" })
+            guard let start = parseTime(parts.first) else { continue }
+            let end = parts.count >= 2 ? parseTime(parts[1]) : start.addingTimeInterval(90 * 60)
+            if let end, now >= start && now < end {
+                let total = max(60, end.timeIntervalSince(start))
+                let rem = max(0, Int(ceil(end.timeIntervalSince(now) / 60)))
+                let frac = min(1, max(0, now.timeIntervalSince(start) / total))
+                return FocusState(slot: slot, isOngoing: true, minutesRemaining: rem, fraction: frac, allEndedToday: false)
+            }
+            if now < start {
+                if upcoming == nil || start < upcoming!.1 {
+                    upcoming = (slot, start)
+                }
+            }
+        }
+        if let (slot, start) = upcoming {
+            let mins = max(1, Int(ceil(start.timeIntervalSince(now) / 60)))
+            let frac = mins <= 60 ? Double(60 - mins) / 60.0 : -1
+            return FocusState(slot: slot, isOngoing: false, minutesRemaining: mins, fraction: frac, allEndedToday: false)
+        }
+        return FocusState(slot: nil, isOngoing: false, minutesRemaining: nil, fraction: -1, allEndedToday: !todaySlots.isEmpty)
+    }
+
     private var statusTag: String {
         if graph.inFlightCount > 0 { return "读取中" }
         if graph.lastErrorMessage != nil { return "异常" }
-        if todaySlots.isEmpty { return "今日无课" }
-        return "下一节"
+        let focus = currentFocus
+        if focus.isOngoing { return "上课中" }
+        if focus.slot != nil { return "下一节" }
+        if focus.allEndedToday { return "已下课" }
+        return "今日无课"
     }
 
     private var focusRow: some View {
-        let slot = todaySlots.first
+        let focus = currentFocus
+        let slot = focus.slot
         return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(slot?.courseName ?? (todaySlots.isEmpty ? "今天没有排课" : "保持节奏，处理待办与复习。"))
+                Text(slot?.courseName ?? (focus.allEndedToday ? "今日课程已结束" : "今天没有排课"))
                     .font(.system(size: 20, weight: .semibold)).lineLimit(2)
                 if let slot {
                     Text("\(slot.sectionLabel) · \(slot.room) · \(slot.timeLabel) · \(slot.teacher)")
                         .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
                 } else {
-                    Text("保持节奏，处理待办与复习。").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
+                    Text(focus.allEndedToday ? "好好休息，或看看明天的课程与待办。" : "保持节奏，处理待办与复习。")
+                        .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 if let rollcall = graph.rollcalls.first(where: { !$0.expired }), !rollcall.endTime.isEmpty {
                     Text("签到进行中 · 截止 \(rollcall.endTime)").font(.caption2.weight(.medium)).foregroundStyle(WanzaiBrand.qingdaiTeal).lineLimit(1)
-                } else if let _ = graph.rollcalls.first(where: { !$0.expired }) {
+                } else if graph.rollcalls.first(where: { !$0.expired }) != nil {
                     Text("签到进行中").font(.caption2.weight(.medium)).foregroundStyle(WanzaiBrand.qingdaiTeal).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
-            if slot != nil {
-                CountdownRingView(minutes: countdownMinutes, fraction: countdownFraction, trackColor: WanzaiBrand.qingdaiTeal.opacity(0.16), accentColor: WanzaiBrand.qingdaiTeal)
+            if let minutes = focus.minutesRemaining {
+                CountdownRingView(minutes: minutes, fraction: focus.fraction, trackColor: WanzaiBrand.qingdaiTeal.opacity(0.16), accentColor: WanzaiBrand.qingdaiTeal)
             }
         }
-    }
-
-    private var countdownMinutes: Int {
-        guard let slot = todaySlots.first else { return 0 }
-        let pieces = slot.timeLabel.split(separator: "-").first?.split(separator: ":") ?? []
-        guard pieces.count >= 2, let hour = Int(pieces[0]), let minute = Int(pieces[1]) else { return 0 }
-        let start = Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: .now) ?? .now
-        return max(0, Int(start.timeIntervalSinceNow / 60))
-    }
-    private var countdownFraction: Double {
-        let mins = countdownMinutes
-        guard mins > 0 else { return 1.0 }
-        if mins <= 60 { return Double(60 - mins) / 60.0 }
-        return -1
     }
 
     private var heroButtons: some View {

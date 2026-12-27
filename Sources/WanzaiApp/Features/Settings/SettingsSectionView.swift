@@ -3,18 +3,29 @@ import WanzaiCore
 
 struct SettingsSectionView: View {
     @Environment(AppGraph.self) private var graph
-    @Environment(\.dismiss) private var dismiss
     @AppStorage(WanzaiPrefsKeys.skyPreset) private var skyPresetRaw: String = SkyPresetID.auto.rawValue
 
     var body: some View {
         @Bindable var graph = graph
 
-        NavigationStack {
+        ZStack {
+            WanzaiPageBackground(preset: graph.theme.backgroundPresetID)
             List {
                 Section {
+                    HStack(spacing: 10) {
+                        AiBallView(observation: graph.ballObservation, diameter: 34, statusSummary: graph.ballStatusSummary)
+                        Text("设置").font(.largeTitle.bold())
+                        Spacer()
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 2, trailing: 0))
+                }
+
+                Section {
                     HStack(spacing: 12) {
-                        AiBallView(observation: graph.ballObservation, diameter: 48, statusSummary: graph.ballStatusSummary)
-                            .accessibilityLabel("连接状态：\(graph.ballStatusSummary)")
+                        Image(systemName: "person.crop.circle.fill")
+                            .font(.largeTitle)
+                            .foregroundStyle(WanzaiBrand.qingdaiTeal)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(graph.isDemo ? DemoCampusData.studentName : "校内账号已登录")
                                 .font(.headline)
@@ -101,11 +112,6 @@ struct SettingsSectionView: View {
                         }
                         .scrollIndicators(.hidden)
                     }
-                    Picker("背景预设", selection: $graph.theme.backgroundPresetID) {
-                        ForEach(BackgroundPresetID.allCases) { preset in
-                            Text(preset.displayName).tag(preset)
-                        }
-                    }
                     Picker("深浅模式", selection: $graph.theme.colorSchemeMode) {
                         ForEach(ColorSchemePreference.allCases) { mode in
                             Text(mode.displayName).tag(mode)
@@ -188,13 +194,9 @@ struct SettingsSectionView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("设置")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                }
-            }
+            .scrollContentBackground(.hidden)
         }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func skyPreview(for preset: SkyPresetID) -> some View {

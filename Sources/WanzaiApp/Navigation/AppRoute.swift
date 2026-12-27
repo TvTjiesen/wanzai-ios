@@ -5,6 +5,7 @@ enum MainTab: Int, CaseIterable, Identifiable, Hashable, Sendable {
     case timetable = 1
     case notify = 2
     case apps = 3
+    case settings = 4
 
     var id: Int { rawValue }
 
@@ -12,8 +13,9 @@ enum MainTab: Int, CaseIterable, Identifiable, Hashable, Sendable {
         switch self {
         case .home: "首页"
         case .timetable: "课表"
-        case .notify: "通知"
+        case .notify: "消息"
         case .apps: "应用"
+        case .settings: "设置"
         }
     }
 
@@ -21,8 +23,9 @@ enum MainTab: Int, CaseIterable, Identifiable, Hashable, Sendable {
         switch self {
         case .home: "house"
         case .timetable: "calendar"
-        case .notify: "bell"
+        case .notify: "message"
         case .apps: "square.grid.2x2"
+        case .settings: "gearshape"
         }
     }
 }

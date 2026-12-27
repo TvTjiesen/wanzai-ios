@@ -26,7 +26,7 @@ struct NotifySectionView: View {
                     HStack(spacing: 10) {
                         AiBallView(observation: graph.ballObservation, diameter: 34, statusSummary: graph.ballStatusSummary)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("通知").font(.largeTitle.bold())
+                            Text("消息").font(.largeTitle.bold())
                             HStack(spacing: 8) {
                                 if graph.isDemo {
                                     WanzaiStatusBadge(text: "演示", tint: .secondary)
@@ -75,47 +75,57 @@ struct NotifySectionView: View {
                     .pickerStyle(.segmented)
 
                     LazyVStack(spacing: 0) {
-                        ForEach(currentItems) { item in
-                            let unread = graph.isUnread(id: item.id, original: originalUnread(id: item.id))
-                            if !showUnreadOnly || unread {
-                            Button {
-                                detailItem = item
-                            } label: {
-                                VStack(alignment: .leading, spacing: 9) {
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        HStack(alignment: .center, spacing: 8) {
-                                            if unread {
-                                                Circle()
-                                                    .fill(WanzaiBrand.qingdaiTeal)
-                                                    .frame(width: 8, height: 8)
+                        let visible = currentItems.filter { !showUnreadOnly || graph.isUnread(id: $0.id, original: originalUnread(id: $0.id)) }
+                        if visible.isEmpty {
+                            ContentUnavailableView(
+                                showUnreadOnly ? "当前没有未读消息" : "暂无消息",
+                                systemImage: showUnreadOnly ? "checkmark.circle" : "tray",
+                                description: Text(showUnreadOnly ? "关闭“只看未读”即可查看全部记录。" : "下拉刷新可重新获取最新内容。")
+                            )
+                            .padding(.vertical, 28)
+                        } else {
+                            ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
+                                let unread = graph.isUnread(id: item.id, original: originalUnread(id: item.id))
+                                Button {
+                                    detailItem = item
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 9) {
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            HStack(alignment: .center, spacing: 8) {
+                                                if unread {
+                                                    Circle()
+                                                        .fill(WanzaiBrand.qingdaiTeal)
+                                                        .frame(width: 8, height: 8)
+                                                }
+                                                Text(item.title)
+                                                    .font(.headline)
+                                                    .foregroundStyle(.primary)
+                                                    .multilineTextAlignment(.leading)
+                                                Spacer()
+                                                WanzaiStatusBadge(text: item.category, tint: WanzaiBrand.qingdaiTeal)
                                             }
-                                            Text(item.title)
-                                                .font(.headline)
-                                                .foregroundStyle(.primary)
-                                                .multilineTextAlignment(.leading)
-                                            Spacer()
-                                            WanzaiStatusBadge(text: item.category, tint: WanzaiBrand.qingdaiTeal)
+                                            Text(item.summary)
+                                                .font(.subheadline)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(2)
+                                            HStack {
+                                                Text(item.source)
+                                                Spacer()
+                                                Text(item.timeLabel)
+                                            }
+                                            .font(.caption2)
+                                            .foregroundStyle(.tertiary)
                                         }
-                                        Text(item.summary)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(2)
-                                        HStack {
-                                            Text(item.source)
-                                            Spacer()
-                                            Text(item.timeLabel)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 14)
+                                        if index < visible.count - 1 {
+                                            Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5).padding(.leading, 14)
                                         }
-                                        .font(.caption2)
-                                        .foregroundStyle(.tertiary)
                                     }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 14)
-                                    Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5).padding(.leading, 14)
+                                    .contentShape(Rectangle())
                                 }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(WanzaiPressScaleButtonStyle())
+                                .buttonStyle(WanzaiPressScaleButtonStyle())
                             }
                         }
                     }
@@ -124,7 +134,7 @@ struct NotifySectionView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 96)
+                .padding(.bottom, 28)
             }
             .refreshable {
                 await graph.refreshIfLive()

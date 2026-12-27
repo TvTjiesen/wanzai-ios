@@ -524,7 +524,8 @@ final class AppGraph {
         switch id {
         case "timetable": selectedTab = .timetable
         case "messages": selectedTab = .notify
-        case "appearance", "settings": settingsPresented = true
+        case "appearance": path.append(.appearance)
+        case "settings": selectedTab = .settings
         case "jw": path.append(.jw)
         case "todo": path.append(.todoBoard)
         case "rollcall": path.append(.rollcall)
@@ -537,7 +538,8 @@ final class AppGraph {
         switch key {
         case "timetable": selectedTab = .timetable
         case "messages", "notify": selectedTab = .notify
-        case "appearance", "settings": settingsPresented = true
+        case "appearance": path.append(.appearance)
+        case "settings": selectedTab = .settings
         case "todo", "todos", "todoBoard": path.append(.todoBoard)
         case "rollcall": path.append(.rollcall)
         case "jw": path.append(.jw)
