@@ -28,10 +28,11 @@
   - **M4 交付范围**：`CourseReminderPlanner` + `LocalReminderService`（`UserNotifications`）、`TodayScheduleSnapshot` + `ClassActivityAttributes` + `LiveActivityService`（`ActivityKit` 灵动岛）、`ThemePreferencesStore` 持久化、`WanzaiWidgets` 小组件扩展（Small / Medium / `accessoryRectangular`，免付费证书 App Group）及五语 `Localizable.xcstrings`。
   - **Windows 静态审计**：全仓 **91 个文件 / 80 个 `.swift` 文件**括号/引号配对零错误、零 PII、无私建 `URLSession`、无 `#available(iOS 26` 降级分支，根目录 `.md` 合规。
   - **合并 CI 修复记录**：`3918b24`（`TronParsers.swift:22` `Double.map(String.init)` 消歧）与 `4ba1c54`（清理 `project.yml` `schemes` 下重复粘贴的 `WanzaiWidgets` 块）。
-- **真机前打磨批次已验证事实（`macos-26` CI 全绿）**：
-  - **CI Run**：`https://github.com/TvTjiesen/wanzai-ios/actions/runs/52071225026`（提交 `f83f3d5`，Job 执行 `11m0s`）。
-  - **单测**：`swift test` **21 套件 / 74 项通过**（`9.496s`）+ `xcodebuild test` **1 套件 / 12 项通过**（`9.224s`）= **22 套件 / 86 项 0 失败**。
-  - **最新产物**：无签 `WanzaiApp-unsigned-ipa`（`1.4M` / Artifact zip `1,490,433 bytes`，Artifact ID `17960757756`，`expired: false`）。
+- **真机前打磨与模拟器视觉 QA 已验证事实（`macos-26` CI 全绿）**：
+  - **两轮云端 `iPhone 17 Pro / iOS 26.5` 模拟器实拍 QA**：`ui-snapshots.yml` Run `52076951384`（14 图）+ Run `52080856853`（**16 张全量纯 `zh-Hans` PNG + 42.6 MB `walkthrough-light.mp4`**），修复深色模式自适应玉青 `#7FD1C6` 对比度、`AiBall` 深色光晕与原生 `.popover`、`Apps` 4×2 平衡网格去重、搜索键盘间距、快捷入口提示语上移、外观预览中文化及 `card-todos`/`card-rollcall`/`ai-ball-orb` 无障碍标识。
+  - **最新正式 CI Run**：`https://github.com/TvTjiesen/wanzai-ios/actions/runs/52093027306`（提交 `335bb84`，`Xcode 26.6` `17F113` / `Apple Swift version 6.3.3` / `iPhoneOS26.5.sdk`，Job 执行 `8m45s`）。
+  - **单测**：`swift test` **21 套件 / 74 项通过**（`9.589s`）+ `xcodebuild test` **1 套件 / 12 项通过**（`9.422s`）= **22 套件 / 86 项 0 失败**。
+  - **最新产物**：无签 `WanzaiApp-unsigned-ipa`（`1.4M` / Artifact zip `1,499,224 bytes`，Artifact ID `17970031527`，`expired: false`）。
   - **打磨内容**：`WanzaiApp` 切至 `AppGraph.production()`（真实 `KeychainSecureStore` + `UserDefaults` 主题持久化 + 首帧后异步会话恢复）、`TimetableSectionView` 周次与周一~周日过滤、`NotifySectionView` 下拉刷新与 `liveUnreadCount`、`SettingsSectionView` 诚实账号卡与 `QuickActionsEditorView`、修复 `TronclassClient` 持续 `401` 误报 `parse` 的真实 Bug，并补齐 `PreM5CoverageTests` 与 3 项 App 冒烟测试。
 
 ---
@@ -42,6 +43,6 @@
 |---|---:|---:|---:|---|
 | M1 工程脚手架、CI 与离线 Demo 主壳 | 15% | 100% | — | `macos-26`（Xcode 26.6）全绿：`8` 套件 `22` 项单测 `0` 失败，无签 IPA `541,310 B` zip |
 | M2 核心协议与安全底座（7 路数据源） | 25% | 100% | — | `macos-26` CI `51987747448` 全绿：`17` 套件 `61` 项单测 `0` 失败，无签 IPA `802,582 B` zip |
-| M3 首页状态球、Spotlight 与全业务页 | 30% | 100% | — | `macos-26` CI `52065886913` / `52071225026` 全绿 |
-| M4 主题自定义、五语与 iOS 平台扩展 | 20% | 100% | — | `macos-26` CI `52065886913` / `52071225026` 全绿：`WanzaiWidgets.appex` + 五语 `Localizable.strings` |
-| M5 实机联调、真号验证与动效精修 | 10% | 0% | — | 真机前打磨与单测扩充已验证（`22` 套件 `86` 项 `0` 失败，最新 IPA `1,490,433 B` zip），待侧载 iPhone 实机验收 |
+| M3 首页状态球、Spotlight 与全业务页 | 30% | 100% | — | `macos-26` CI `52065886913` / `52093027306` 全绿 |
+| M4 主题自定义、五语与 iOS 平台扩展 | 20% | 100% | — | `macos-26` CI `52065886913` / `52093027306` 全绿：`WanzaiWidgets.appex` + 五语 `Localizable.strings` |
+| M5 实机联调、真号验证与动效精修 | 10% | 0% | — | 已完成两轮云端模拟器实拍 QA 与正式 CI `52093027306`（`22` 套件 `86` 项 `0` 失败，最新 IPA `1,499,224 B` zip）；待有 iPhone 后侧载实机与真号联调 |
