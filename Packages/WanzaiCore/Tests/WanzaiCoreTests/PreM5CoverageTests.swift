@@ -36,14 +36,14 @@ private final class PreM5PortalTransport: HTTPTransport, @unchecked Sendable {
             let count = start == 1 ? 8 : 2
             let firstID = start == 1 ? 1 : 9
             let rows = (0..<count).map { offset in
-                #"{"id":"\(firstID + offset)","title":"演示资讯 \(firstID + offset)"}"#
+                #"{"id":"\#(firstID + offset)","title":"演示资讯 \#(firstID + offset)"}"#
             }.joined(separator: ",")
             body = #"{"success":true,"code":200,"data":["# + rows + #"]}"#
         } else if path.contains("message") {
             let page = request.jsonBody?["page"]?.intValue ?? 1
             let rows = (1...2).map { offset in
                 let id = (page - 1) * 2 + offset
-                return #"{"id":"\(id)","title":"演示消息 \(id)","messagegroup":"demo"}"#
+                return #"{"id":"\#(id)","title":"演示消息 \#(id)","messagegroup":"demo"}"#
             }.joined(separator: ",")
             body = #"{"success":true,"code":200,"rows":["# + rows + #"]}"#
         } else {
