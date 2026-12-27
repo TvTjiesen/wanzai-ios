@@ -59,4 +59,81 @@ final class WanzaiAppSmokeTests: XCTestCase {
         let pasted = parseSztyPaste("SPORT_API_demo_token_abc userId: 80001")
         XCTAssertEqual(pasted.userID, 80001)
     }
+
+    func testLiveRefreshRetainsCachedDataOnFailureAndSignalsBallError() async {
+        final class MockPortalTransport: HTTPTransport, @unchecked Sendable {
+            private let lock = NSLock()
+            private var shouldFail = false
+            func setFail(_ value: Bool) { lock.lock(); shouldFail = value; lock.unlock() }
+            private func isFailing() -> Bool { lock.lock(); defer { lock.unlock() }; return shouldFail }
+            func execute(_ request: HzcuRequest, cookieHeader: String?, userAgent: String) async throws -> (response: HzcuRawResponse, setCookieHeaders: [String]) {
+                if isFailing() {
+                    return (HzcuRawResponse(statusCode: 500, body: "{}", requestURL: request.url), [])
+                }
+                if request.url.contains(HzcuEndpoints.portalBroadcastListPath) {
+                    return (HzcuRawResponse(statusCode: 200, body: #"{"code":200,"success":true,"rows":[{"id":"b1","title":"实时测试公告","content":"内容","isread":false}]}"#, requestURL: request.url), [])
+                }
+                if request.url.contains(HzcuEndpoints.portalAppGroupPath) {
+                    return (HzcuRawResponse(statusCode: 200, body: #"{"code":200,"success":true,"data":[{"id":1,"groupname":"教学","appinfolist":[{"id":10,"app_name":"课程表","app_url":"https://portal.test/kb"}]}]}"#, requestURL: request.url), [])
+                }
+                return (HzcuRawResponse(statusCode: 200, body: #"{"code":200,"success":true,"data":3}"#, requestURL: request.url), [])
+            }
+        }
+        final class MockTronTransport: TronHTTPTransport, @unchecked Sendable {
+            private let lock = NSLock()
+            private var shouldFail = false
+            func setFail(_ value: Bool) { lock.lock(); shouldFail = value; lock.unlock() }
+            private func isFailing() -> Bool { lock.lock(); defer { lock.unlock() }; return shouldFail }
+            func execute(_ request: HzcuRequest) async throws -> TronHTTPResult {
+                if request.url.contains("/api/login?") {
+                    return TronHTTPResult(response: HzcuRawResponse(statusCode: 200, body: "{}", requestURL: request.url), headers: ["x-session-id": "sid-test"])
+                }
+                if isFailing() {
+                    return TronHTTPResult(response: HzcuRawResponse(statusCode: 500, body: "{}", requestURL: request.url), headers: [:])
+                }
+                if request.url.contains("/api/my-courses") {
+                    return TronHTTPResult(response: HzcuRawResponse(statusCode: 200, body: #"{"courses":[{"id":77,"name":"实时软件工程","course_code":"SE101"}]}"#, requestURL: request.url), headers: [:])
+                }
+                if request.url.contains("/api/todos") {
+                    return TronHTTPResult(response: HzcuRawResponse(statusCode: 200, body: #"{"todo_list":[{"id":9,"title":"实验报告","course_name":"实时软件工程","is_locked":false}]}"#, requestURL: request.url), headers: [:])
+                }
+                return TronHTTPResult(response: HzcuRawResponse(statusCode: 200, body: #"{"rollcalls":[]}"#, requestURL: request.url), headers: [:])
+            }
+        }
+
+        let portalTransport = MockPortalTransport()
+        let tronTransport = MockTronTransport()
+        let store = InMemorySecureStore()
+        let limiter = HzcuRateLimiter(forTesting: { 0 }, sleeper: { _ in }, minIntervalMs: 0, perPathMinIntervalMs: 0)
+        let services = LiveServices(store: store, rateLimiter: limiter, transport: portalTransport, tronTransport: tronTransport)
+        try? services.sessions.portal.savePortalSession(accessToken: "demo-token-123456", userCode: "20260001", portalCookiesJSON: "{}")
+        try? services.sessions.tronclass.saveTokens(access: "tron-access", refresh: "tron-refresh")
+        services.epoch.activate(nonSecretAccount: "20260001", allowData: true)
+
+        let graph = AppGraph(isDemo: false, liveServices: services)
+        await graph.refreshLiveCampusData()
+
+        XCTAssertEqual(graph.courses.first?.name, "实时软件工程")
+        XCTAssertEqual(graph.broadcasts.first?.title, "实时测试公告")
+        XCTAssertEqual(graph.liveUnreadCount, 3)
+        XCTAssertNil(graph.lastErrorMessage)
+        XCTAssertFalse(UnifiedSearchEngine().search(query: "实时软件工程", in: graph.searchCorpus()).isEmpty)
+
+        portalTransport.setFail(true)
+        tronTransport.setFail(true)
+        await graph.refreshLiveCampusData()
+
+        XCTAssertEqual(graph.courses.first?.name, "实时软件工程")
+        XCTAssertEqual(graph.broadcasts.first?.title, "实时测试公告")
+        XCTAssertNotNil(graph.lastErrorMessage)
+        XCTAssertEqual(graph.ballObservation.phase, .error)
+    }
+
+    func testHandleScannedQrPayloadValidatesAndRejectsUnrelatedJSON() {
+        let graph = AppGraph.demo()
+        XCTAssertEqual(graph.handleScannedQrPayload(#"{"scan_code":{"scan_result":" code-42 "}}"#), "code-42")
+        XCTAssertEqual(graph.lastScannedRollcallCode, "code-42")
+        XCTAssertNil(graph.handleScannedQrPayload(#"{"unrelated":"value"}"#))
+        XCTAssertEqual(graph.lastScannedRollcallCode, "code-42")
+    }
 }

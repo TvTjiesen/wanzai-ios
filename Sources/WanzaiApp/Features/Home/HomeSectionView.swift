@@ -22,6 +22,9 @@ struct HomeSectionView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 28)
             }
+            .refreshable {
+                await graph.refreshIfLive()
+            }
         }
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -29,7 +32,7 @@ struct HomeSectionView: View {
     private var headerBar: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("你好，\(DemoCampusData.studentName)")
+                Text("你好，\(graph.isDemo ? DemoCampusData.studentName : "同学")")
                     .font(.largeTitle.bold())
                 HStack(spacing: 8) {
                     let weekInfo = graph.effectiveTeachingWeek
@@ -39,6 +42,10 @@ struct HomeSectionView: View {
                     )
                     if graph.isDemo {
                         WanzaiStatusBadge(text: "演示", tint: .secondary)
+                    } else if graph.lastErrorMessage != nil {
+                        WanzaiStatusBadge(text: "缓存回退", tint: Color(hex: 0xD8AE68))
+                    } else {
+                        WanzaiStatusBadge(text: "已连接", tint: WanzaiBrand.qingdaiTeal)
                     }
                 }
             }

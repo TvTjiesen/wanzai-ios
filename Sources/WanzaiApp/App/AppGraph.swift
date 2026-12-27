@@ -15,8 +15,16 @@ final class LiveServices: Sendable {
     let cjh52: Cjh52Client
     let szty: SztyClient
     let httpCache: ResponseCache
+    let portalRepo: PortalCampusRepository
+    let tronRepo: TronCampusRepository
 
-    init(store: any SecureStore = KeychainSecureStore(), cacheDirectoryURL: URL? = nil) {
+    init(
+        store: any SecureStore = KeychainSecureStore(),
+        cacheDirectoryURL: URL? = nil,
+        rateLimiter: HzcuRateLimiter = .shared,
+        transport: any HTTPTransport = URLSessionHTTPTransport(),
+        tronTransport: any TronHTTPTransport = URLSessionTronHTTPTransport()
+    ) {
         self.store = store
         let epoch = AccountEpoch()
         self.epoch = epoch
@@ -26,8 +34,9 @@ final class LiveServices: Sendable {
         self.cookieJar = jar
         let client = HzcuClient(
             cookieJar: jar,
-            rateLimiter: .shared,
+            rateLimiter: rateLimiter,
             credentials: sessions.portal,
+            transport: transport,
             epoch: epoch
         )
         self.client = client
@@ -36,14 +45,17 @@ final class LiveServices: Sendable {
         client.setRenewSession { _ in
             (try? await cas.renewWithExistingSession()) ?? false
         }
-        self.portalAPI = PortalApi(client: client)
-        self.tronclass = TronclassClient(
-            rateLimiter: .shared,
+        let portalAPI = PortalApi(client: client)
+        self.portalAPI = portalAPI
+        let tronclass = TronclassClient(
+            transport: tronTransport,
+            rateLimiter: rateLimiter,
             accountProvider: { sessions.portal.userCode() },
             accessTokenProvider: { sessions.tronclass.accessToken() },
             cachedSessionIDProvider: { sessions.tronclass.xSessionID() },
             onSessionID: { sid in try? sessions.tronclass.saveXSessionID(sid) }
         )
+        self.tronclass = tronclass
         self.cjh52 = Cjh52Client(
             transport: client,
             tokenProvider: { sessions.cjh52.token() },
@@ -54,6 +66,8 @@ final class LiveServices: Sendable {
         let cache = ResponseCache(directoryURL: dir)
         cache.bindEpoch(epoch)
         self.httpCache = cache
+        self.portalRepo = PortalCampusRepository(api: portalAPI, cache: cache, epoch: epoch)
+        self.tronRepo = TronCampusRepository(client: tronclass, epoch: epoch)
     }
 
     /// Restores paired token + cookie jar off the main thread without blocking first frame.
@@ -74,7 +88,7 @@ final class LiveServices: Sendable {
 @MainActor
 @Observable
 final class AppGraph {
-    let isDemo: Bool
+    var isDemo: Bool
     let rateLimiter = HzcuRateLimiter.shared
     let liveServices: LiveServices?
 
@@ -97,6 +111,9 @@ final class AppGraph {
     var inFlightCount = 0
     var readMessageIDs: Set<String> = []
     var lastErrorMessage: String?
+    var liveUnreadCount: Int?
+    var lastScannedRollcallCode: String?
+    var dataStatusBanner: String?
 
     private var fetchTasks: [String: Task<Void, Never>] = [:]
 
@@ -129,20 +146,140 @@ final class AppGraph {
         services.epoch.activate(nonSecretAccount: result.userCode ?? account, allowData: true)
         services.client.restoreCookieJar()
         portalSessionState = .loggedIn
+        isDemo = false
         lastErrorMessage = nil
+        dataStatusBanner = nil
+        fetch(key: "live-initial-refresh") { [weak self] in
+            await self?.refreshLiveCampusData()
+        }
         return result
     }
 
     func logoutPortal() {
-        guard let services = liveServices else {
-            portalSessionState = .loggedOut
-            return
+        if let services = liveServices {
+            services.epoch.suspendOwner()
+            try? services.sessions.clearAll()
+            services.cookieJar.clear()
+            services.httpCache.clearAll()
         }
-        services.epoch.suspendOwner()
-        try? services.sessions.clearAll()
-        services.cookieJar.clear()
-        services.httpCache.clearAll()
         portalSessionState = .loggedOut
+        isDemo = true
+        scheduleSlots = DemoCampusData.schedule
+        courses = DemoCampusData.courses
+        todoBoard = DemoCampusData.todos
+        rollcalls = DemoCampusData.rollcalls
+        broadcasts = DemoCampusData.broadcasts
+        messages = DemoCampusData.messages
+        news = DemoCampusData.news
+        appGroups = DemoCampusData.appGroups
+        readMessageIDs = []
+        liveUnreadCount = nil
+        lastErrorMessage = nil
+        lastScannedRollcallCode = nil
+        dataStatusBanner = nil
+    }
+
+    func refreshIfLive() async {
+        guard !isDemo else { return }
+        await refreshLiveCampusData()
+    }
+
+    func refreshLiveCampusData() async {
+        guard !isDemo, let services = liveServices else { return }
+        inFlightCount += 1
+        defer { inFlightCount = max(0, inFlightCount - 1) }
+
+        await services.portalRepo.refreshCatalog()
+        await services.portalRepo.refreshBroadcasts()
+        await services.portalRepo.refreshUnreadCount()
+        await services.tronRepo.refreshHome()
+        await services.tronRepo.refreshRollcalls()
+
+        var errors: [String] = []
+        if case let .content(items, meta) = services.portalRepo.catalogState {
+            appGroups = items
+            if let err = meta.lastRefreshError { errors.append(err) }
+        } else if case let .failed(err, _) = services.portalRepo.catalogState {
+            errors.append(err)
+        } else if case .sessionExpired = services.portalRepo.catalogState {
+            errors.append("门户登录已失效")
+        }
+
+        if case let .content(items, meta) = services.portalRepo.broadcastsState {
+            broadcasts = items
+            if let err = meta.lastRefreshError { errors.append(err) }
+        } else if case let .failed(err, _) = services.portalRepo.broadcastsState {
+            errors.append(err)
+        } else if case .sessionExpired = services.portalRepo.broadcastsState {
+            errors.append("门户登录已失效")
+        }
+
+        if case let .content(items, meta) = services.tronRepo.coursesState {
+            courses = items
+            if let err = meta.lastRefreshError { errors.append(err) }
+        } else if case let .failed(err, _) = services.tronRepo.coursesState {
+            errors.append(err)
+        } else if case .sessionExpired = services.tronRepo.coursesState {
+            errors.append("学在城院登录已失效")
+        }
+
+        var tronError: String?
+        let tronTodos: [TodoItem]
+        switch services.tronRepo.todosState {
+        case let .content(items, meta):
+            tronTodos = items
+            tronError = meta.lastRefreshError
+            if let err = meta.lastRefreshError { errors.append(err) }
+        case let .empty(meta):
+            tronTodos = []
+            tronError = meta.lastRefreshError
+            if let err = meta.lastRefreshError { errors.append(err) }
+        case let .failed(err, _):
+            tronTodos = todoBoard.groups.flatMap(\.items).filter { $0.source == .tronclass }
+            tronError = err
+            errors.append(err)
+        case .sessionExpired:
+            tronTodos = todoBoard.groups.flatMap(\.items).filter { $0.source == .tronclass }
+            tronError = "学在城院登录已失效"
+            errors.append("学在城院登录已失效")
+        case .firstLoad:
+            tronTodos = []
+        }
+
+        todoBoard = TodoBoardAggregator.build(
+            portalItems: todoBoard.groups.flatMap(\.items).filter { $0.source == .portal },
+            portalError: nil,
+            tronItems: tronTodos,
+            tronError: tronError
+        )
+
+        switch services.tronRepo.rollcallsState {
+        case let .content(items, meta):
+            rollcalls = items
+            if let err = meta.lastRefreshError { errors.append(err) }
+        case .empty:
+            rollcalls = []
+        case let .failed(err, _):
+            errors.append(err)
+        case .sessionExpired:
+            errors.append("学在城院登录已失效")
+        case .firstLoad:
+            break
+        }
+
+        liveUnreadCount = services.portalRepo.unreadCount
+        lastErrorMessage = errors.first
+        dataStatusBanner = errors.isEmpty ? nil : "部分来源已回退缓存：\(errors.first ?? "")"
+    }
+
+    @discardableResult
+    func handleScannedQrPayload(_ raw: String) -> String? {
+        guard QrPayloadParser.looksLikeRollcallCode(raw),
+              let code = QrPayloadParser.extract(raw) else {
+            return nil
+        }
+        lastScannedRollcallCode = code
+        return code
     }
 
     var cacheSizeBytes: Int64 {

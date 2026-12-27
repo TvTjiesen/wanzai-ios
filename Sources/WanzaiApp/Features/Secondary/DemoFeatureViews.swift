@@ -46,10 +46,24 @@ struct TodoBoardView: View {
 
 struct RollcallView: View {
     @Environment(AppGraph.self) private var graph
+    @State private var showScanner = false
 
     var body: some View {
         WanzaiSecondaryContainer(preset: graph.theme.backgroundPresetID) {
             List {
+                if let scanned = graph.lastScannedRollcallCode {
+                    Section("最近解析的签到码（未自动提交）") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(scanned)
+                                .font(.body.monospaced())
+                                .textSelection(.enabled)
+                            Button("清除记录", role: .destructive) {
+                                graph.lastScannedRollcallCode = nil
+                            }
+                            .font(.caption)
+                        }
+                    }
+                }
                 ForEach(graph.rollcalls) { item in
                     Section {
                         VStack(alignment: .leading, spacing: 8) {
@@ -69,7 +83,7 @@ struct RollcallView: View {
                                     WanzaiHaptics.success()
                                     graph.answerDemoRollcall(id: item.id)
                                 } label: {
-                                    Label("演示签到", systemImage: "checkmark.seal.fill")
+                                    Label(graph.isDemo ? "演示签到" : "查看签到", systemImage: "checkmark.seal.fill")
                                         .frame(maxWidth: .infinity)
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -84,6 +98,20 @@ struct RollcallView: View {
             .scrollContentBackground(.hidden)
         }
         .navigationTitle("课堂签到")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showScanner = true
+                } label: {
+                    Label("扫码签到", systemImage: "qrcode.viewfinder")
+                }
+            }
+        }
+        .sheet(isPresented: $showScanner) {
+            QrScannerSheetView { code in
+                graph.lastScannedRollcallCode = code
+            }
+        }
     }
 }
 
@@ -139,7 +167,7 @@ struct TronHomeDemoView: View {
                     }
                 }
                 Section("说明") {
-                    Text("M2 阶段将接入学在城院免密引导、作业详情提交、课件资源、成员列表与扫码签到。")
+                    Text("已接入 TronClass 只读课程、待办与签到仓库，支持扫码解析；作业提交与课件预览将在后续阶段完善。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -241,7 +269,7 @@ struct CjhHomeDemoView: View {
                     Label("体测查询", systemImage: "figure.walk")
                 }
                 Section("协议说明") {
-                    Text("CJH52 请求签名 `X-BD` / `X-XW` / `X-QW` 已在 WanzaiCore 实现并附确定性单测向量，M2 将接入真实只读仓库。")
+                    Text("CJH52 请求签名 `X-BD` / `X-XW` / `X-QW` 与只读条目解析器已在 WanzaiCore 实现并附确定性单测向量。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

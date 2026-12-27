@@ -76,7 +76,7 @@ struct SettingsSectionView: View {
                 }
 
                 Section("账号与关于") {
-                    NavigationLink("账号源（M2 接入）") {
+                    NavigationLink("账号源与会话") {
                         AccountsOverviewView()
                     }
                     NavigationLink("关于柒合院") {
