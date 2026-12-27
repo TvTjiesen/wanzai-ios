@@ -9,6 +9,7 @@ public struct AiBallView: View {
     public var onParallaxOffset: ((CGSize) -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var gaze = CGSize.zero
     @State private var dragOffset = CGSize.zero
     @State private var spin: Double = 0
@@ -32,11 +33,27 @@ public struct AiBallView: View {
 
     public var body: some View {
         ZStack {
+            if colorScheme == .dark {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [tint.opacity(0.32), tint.opacity(0.0)],
+                            center: .center,
+                            startRadius: diameter * 0.35,
+                            endRadius: diameter * 0.68
+                        )
+                    )
+                    .frame(width: diameter * 1.36, height: diameter * 1.36)
+                    .allowsHitTesting(false)
+            }
             Canvas { context, size in
                 let rect = CGRect(origin: .zero, size: size)
                 let sphere = Path(ellipseIn: rect.insetBy(dx: 1, dy: 1))
-                context.fill(sphere, with: .radialGradient(Gradient(colors: [Color(hex: 0x48535A), Color(hex: 0x20282D), Color(hex: 0x101619)]), center: CGPoint(x: size.width * 0.32, y: size.height * 0.25), startRadius: 1, endRadius: size.width * 0.85))
-                context.stroke(sphere, with: .color(tint.opacity(observation.phase == .ready ? 0.52 : 0.28)), lineWidth: 1.2)
+                let colors = colorScheme == .dark
+                    ? [Color(hex: 0x62737C), Color(hex: 0x2F3B42), Color(hex: 0x1A2328)]
+                    : [Color(hex: 0x4E5C64), Color(hex: 0x242E34), Color(hex: 0x12191C)]
+                context.fill(sphere, with: .radialGradient(Gradient(colors: colors), center: CGPoint(x: size.width * 0.32, y: size.height * 0.25), startRadius: 1, endRadius: size.width * 0.85))
+                context.stroke(sphere, with: .color(tint.opacity(colorScheme == .dark ? 0.78 : (observation.phase == .ready ? 0.52 : 0.28))), lineWidth: colorScheme == .dark ? 1.6 : 1.2)
                 let shine = Path(ellipseIn: CGRect(x: size.width * 0.20, y: size.height * 0.12, width: size.width * 0.35, height: size.height * 0.18))
                 context.fill(shine, with: .linearGradient(Gradient(colors: [.white.opacity(0.24), .white.opacity(0)]), startPoint: CGPoint(x: size.width * 0.36, y: size.height * 0.12), endPoint: CGPoint(x: size.width * 0.36, y: size.height * 0.3)))
                 let eyeY = size.height * 0.48 + gaze.height
@@ -66,13 +83,17 @@ public struct AiBallView: View {
                     Text(observation.phase.displayTitle).font(.caption.weight(.semibold))
                     Text(statusSummary).font(.caption2).lineLimit(3)
                 }.padding(11).frame(maxWidth: 190, alignment: .leading).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .offset(y: -diameter * 0.95).transition(.scale(scale: 0.92).combined(with: .opacity)).zIndex(1)
+                    .offset(x: -56, y: -diameter * 1.05).transition(.scale(scale: 0.92).combined(with: .opacity)).zIndex(20).allowsHitTesting(false)
             }
         }
         .frame(width: diameter, height: diameter)
         .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0))
         .offset(dragOffset)
         .contentShape(Circle())
+        .highPriorityGesture(
+            LongPressGesture(minimumDuration: 0.45)
+                .onEnded { _ in showStatus() }
+        )
         .gesture(dragGesture)
         .simultaneousGesture(TapGesture(count: 2).onEnded { doubleTap() })
         .simultaneousGesture(
@@ -84,7 +105,6 @@ public struct AiBallView: View {
                 }
             }
         )
-        .onLongPressGesture(minimumDuration: 0.5, perform: showStatus)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("首页状态球")
         .accessibilityValue("\(observation.phase.displayTitle)，\(statusSummary)")
@@ -93,7 +113,7 @@ public struct AiBallView: View {
     }
 
     private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 2).onChanged { value in
+        DragGesture(minimumDistance: 8).onChanged { value in
             var offset = value.translation
             let distance = hypot(offset.width, offset.height)
             if distance > 12 { let factor = 12 / distance; offset = CGSize(width: offset.width * factor, height: offset.height * factor) }

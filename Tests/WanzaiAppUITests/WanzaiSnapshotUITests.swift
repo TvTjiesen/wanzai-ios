@@ -38,18 +38,40 @@ final class WanzaiSnapshotUITests: XCTestCase {
     }
 
     @MainActor
-    func testCaptureLightModeWalkthrough() throws {
+    private func launchChineseApp() -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
+        return app
+    }
+
+    @MainActor
+    private func tapSegment(_ title: String, in app: XCUIApplication) -> Bool {
+        let seg = app.segmentedControls.buttons[title]
+        if seg.waitForExistence(timeout: 3) {
+            seg.tap()
+            return true
+        }
+        let btn = app.buttons[title].firstMatch
+        if btn.waitForExistence(timeout: 2) {
+            btn.tap()
+            return true
+        }
+        return false
+    }
+
+    @MainActor
+    func testCaptureLightModeWalkthrough() throws {
+        let app = launchChineseApp()
 
         // 01: Home (Light Mode Liquid Glass)
         _ = app.staticTexts["此刻"].waitForExistence(timeout: 10)
         snap("01-home-light")
 
         // 02: Home Status Orb (long-press to reveal real status popover)
-        let orb = app.otherElements["首页状态球"]
+        let orb = app.descendants(matching: .any)["首页状态球"].firstMatch
         if orb.waitForExistence(timeout: 3) {
-            orb.press(forDuration: 0.7)
+            orb.press(forDuration: 0.8)
             snap("02-home-ball-status")
             orb.tap()
         }
@@ -78,12 +100,14 @@ final class WanzaiSnapshotUITests: XCTestCase {
             tapBack(in: app)
         }
 
-        // 05-06: Timetable (Day & Full Week)
+        // 05-06: Timetable (Monday populated day & Full Week)
         if tapTab("课表", in: app) {
+            let monday = app.buttons["周一"].firstMatch
+            if monday.waitForExistence(timeout: 3) {
+                monday.tap()
+            }
             snap("05-timetable-day")
-            let weekSegment = app.buttons["整周"].firstMatch
-            if weekSegment.waitForExistence(timeout: 3) {
-                weekSegment.tap()
+            if tapSegment("整周", in: app) {
                 snap("06-timetable-week")
             }
         }
@@ -91,9 +115,7 @@ final class WanzaiSnapshotUITests: XCTestCase {
         // 07-08: Notify (Broadcast & Messages)
         if tapTab("通知", in: app) {
             snap("07-notify-broadcast")
-            let msgSegment = app.buttons["消息"].firstMatch
-            if msgSegment.waitForExistence(timeout: 3) {
-                msgSegment.tap()
+            if tapSegment("消息", in: app) {
                 snap("08-notify-messages")
             }
         }
@@ -135,12 +157,15 @@ final class WanzaiSnapshotUITests: XCTestCase {
 
     @MainActor
     func testCaptureDarkModeKeyScreens() throws {
-        let app = XCUIApplication()
-        app.launch()
+        let app = launchChineseApp()
         _ = app.staticTexts["此刻"].waitForExistence(timeout: 10)
         snap("13-home-dark")
 
         if tapTab("课表", in: app) {
+            let monday = app.buttons["周一"].firstMatch
+            if monday.waitForExistence(timeout: 3) {
+                monday.tap()
+            }
             snap("14-timetable-dark")
         }
         if tapTab("通知", in: app) {

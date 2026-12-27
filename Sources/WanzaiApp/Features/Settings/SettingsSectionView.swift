@@ -179,6 +179,7 @@ struct QuickActionsEditorView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .safeAreaPadding(.bottom, 24)
         .navigationTitle("首页快捷入口")
     }
 }

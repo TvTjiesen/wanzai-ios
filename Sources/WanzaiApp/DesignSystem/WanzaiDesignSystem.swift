@@ -9,7 +9,13 @@ public extension Color {
 }
 
 public enum WanzaiBrand {
-    public static let qingdaiTeal = Color(hex: 0x2E6B64)
+    public static let qingdaiTeal = Color(uiColor: UIColor { traits in
+        if traits.userInterfaceStyle == .dark {
+            return UIColor(red: 0x7F / 255.0, green: 0xD1 / 255.0, blue: 0xC6 / 255.0, alpha: 1.0)
+        }
+        return UIColor(red: 0x2E / 255.0, green: 0x6B / 255.0, blue: 0x64 / 255.0, alpha: 1.0)
+    })
+    public static let lightTeal = Color(hex: 0x2E6B64)
     public static let darkModeAccent = Color(hex: 0x7FD1C6)
     public static let warmPaper = Color(hex: 0xF4F0E8)
     public static let ink = Color(hex: 0x1E2422)

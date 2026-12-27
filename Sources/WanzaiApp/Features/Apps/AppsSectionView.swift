@@ -9,10 +9,15 @@ struct AppsSectionView: View {
         ("教务系统", "课表、考试与成绩", "graduationcap", .jw),
         ("学在城院", "课程、作业与动态", "books.vertical", .tronHome),
         ("课堂签到", "进行中与扫码签到", "person.badge.clock", .rollcall),
+        ("待办看板", "跨源作业与审批", "checklist", .todoBoard),
         ("智云课堂", "回放与同步引导", "play.rectangle", .zy),
         ("数智体育", "体测与校园跑", "figure.run", .szty),
         ("CJH52 服务", "讲座与班级成长", "building.columns", .cjhHome),
         ("智慧公寓", "宿舍服务入口", "house.and.flag", .zhgy)
+    ]
+
+    private let nativeDuplicateNames: Set<String> = [
+        "教务系统", "学在城院", "课堂签到", "待办看板", "智云课堂", "数智体育", "CJH52 服务", "智慧公寓"
     ]
 
     var body: some View {
@@ -59,35 +64,38 @@ struct AppsSectionView: View {
                     }
 
                     ForEach(graph.appGroups) { group in
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text(group.title).font(.title3.bold())
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                                ForEach(group.apps) { app in
-                                    Button {
-                                        WanzaiHaptics.tap()
-                                        if let key = app.routeKey, !key.isEmpty, ["jw", "tronclass", "timetable", "messages", "appearance"].contains(key) {
-                                            graph.openRouteKey(key)
-                                        } else {
-                                            selectedApp = app
-                                        }
-                                    } label: {
-                                        WanzaiGlassCard(cornerRadius: 20, padding: 14, interactive: true) {
-                                            VStack(alignment: .leading, spacing: 8) {
-                                                Image(systemName: app.symbolName)
-                                                    .font(.title2)
-                                                    .foregroundStyle(WanzaiBrand.qingdaiTeal)
-                                                Text(app.name)
-                                                    .font(.headline)
-                                                    .foregroundStyle(.primary)
-                                                Text(app.subtitle)
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                                    .lineLimit(2)
+                        let filteredApps = group.apps.filter { !nativeDuplicateNames.contains($0.name) }
+                        if !filteredApps.isEmpty {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text(group.title).font(.title3.bold())
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                                    ForEach(filteredApps) { app in
+                                        Button {
+                                            WanzaiHaptics.tap()
+                                            if let key = app.routeKey, !key.isEmpty, ["jw", "tronclass", "timetable", "messages", "appearance"].contains(key) {
+                                                graph.openRouteKey(key)
+                                            } else {
+                                                selectedApp = app
                                             }
-                                            .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+                                        } label: {
+                                            WanzaiGlassCard(cornerRadius: 20, padding: 14, interactive: true) {
+                                                VStack(alignment: .leading, spacing: 8) {
+                                                    Image(systemName: app.symbolName)
+                                                        .font(.title2)
+                                                        .foregroundStyle(WanzaiBrand.qingdaiTeal)
+                                                    Text(app.name)
+                                                        .font(.headline)
+                                                        .foregroundStyle(.primary)
+                                                    Text(app.subtitle)
+                                                        .font(.caption)
+                                                        .foregroundStyle(.secondary)
+                                                        .lineLimit(2)
+                                                }
+                                                .frame(maxWidth: .infinity, minHeight: 82, alignment: .leading)
+                                            }
                                         }
+                                        .buttonStyle(WanzaiPressScaleButtonStyle())
                                     }
-                                    .buttonStyle(WanzaiPressScaleButtonStyle())
                                 }
                             }
                         }

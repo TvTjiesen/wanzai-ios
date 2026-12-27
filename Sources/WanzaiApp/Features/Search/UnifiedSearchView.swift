@@ -97,6 +97,8 @@ struct UnifiedSearchView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaPadding(.bottom, 20)
             .navigationTitle("全站搜索")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
