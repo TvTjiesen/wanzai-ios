@@ -35,6 +35,17 @@
   - **最新产物**：无签 `WanzaiApp-unsigned-ipa`（`1.4M` / Artifact zip `1,499,224 bytes`，Artifact ID `17970031527`，`expired: false`）。
   - **打磨内容**：`WanzaiApp` 切至 `AppGraph.production()`（真实 `KeychainSecureStore` + `UserDefaults` 主题持久化 + 首帧后异步会话恢复）、`TimetableSectionView` 周次与周一~周日过滤、`NotifySectionView` 下拉刷新与 `liveUnreadCount`、`SettingsSectionView` 诚实账号卡与 `QuickActionsEditorView`、修复 `TronclassClient` 持续 `401` 误报 `parse` 的真实 Bug，并补齐 `PreM5CoverageTests` 与 3 项 App 冒烟测试。
 
+- **真机前打磨与 1:1 视觉对齐重构（进行中）**：
+  - **2026-12-27 iDroid 实机验收反馈**：在连接安卓手机 iDroid 侧载验收时，暴露出旧版 SwiftUI 视图层过度模板化，与安卓真源「柒合院」差距过大。
+  - **本轮重构（待 `macos-26` CI 验证）**：保持 `WanzaiCore` 100% 不动，通过 4 批并行 DSH 工人（`casa / gpt-6.1-sol`）完成全部 5 大板块 1:1 视觉重构：
+    - `WanzaiDesignSystem.swift`：7 档 `SkyPresetID`（跟随时间/清晨/黄昏/夜航/青灰/极光/樱雾）、`HomeSkyView` 3 段天光+日月星芒+远近双山脊+48 站 smoothstep 羽化、`CountdownRingView`（49pt/4.4pt 平头弧）、`WanzaiCoursePalette`（10 色 WakeUp 风格色盘）
+    - `AiBallView.swift`：96pt 暖瓷白 3D 球（`#F6F3EE → #F3F0E9 → #D6D3CD`）+ `#111516` 胶囊双眼 + 12 态/5 阶段表情与原生 `.popover`
+    - `LiquidGlassChrome.swift`：`FocusGlassCardContainer`（38pt 连续圆角原生 Liquid Glass + 细高光边 + 读取/异常描边）
+    - `WanzaiMainShell.swift`：4 主 Tab 悬浮玻璃胶囊 + 独立分体圆形 `设置` 按钮（全板块可达）
+    - `HomeSectionView.swift`：大日期天光头图 + 骑跨状态球 + 焦点玻璃卡 + 倒计时环 + 双胶囊按钮 + 4 列快捷入口 + 签到横幅 + 今日日程 + 校园跑卡
+    - `TimetableSectionView.swift`：默认 WakeUp 整周矩阵网格（左轴节次×5/7 列星期、竖向合并色块、左缘 3pt 色脊）+ 周次校准弹窗 + 按天日程切换
+    - `NotifySectionView.swift` / `AppsSectionView.swift` / `SettingsSectionView.swift`：34pt 内联状态球、轻量纸面列表与未读筛选、应用 4 列图标网格+扫一扫+折叠网页服务、设置页连接状态卡与 7 档天空壁纸可视化选板
+
 ---
 
 ## M1–M5 加权里程碑总表
@@ -45,4 +56,4 @@
 | M2 核心协议与安全底座（7 路数据源） | 25% | 100% | — | `macos-26` CI `51987747448` 全绿：`17` 套件 `61` 项单测 `0` 失败，无签 IPA `802,582 B` zip |
 | M3 首页状态球、Spotlight 与全业务页 | 30% | 100% | — | `macos-26` CI `52065886913` / `52093027306` 全绿 |
 | M4 主题自定义、五语与 iOS 平台扩展 | 20% | 100% | — | `macos-26` CI `52065886913` / `52093027306` 全绿：`WanzaiWidgets.appex` + 五语 `Localizable.strings` |
-| M5 实机联调、真号验证与动效精修 | 10% | 0% | — | 已完成两轮云端模拟器实拍 QA 与正式 CI `52093027306`（`22` 套件 `86` 项 `0` 失败，最新 IPA `1,499,224 B` zip）；待有 iPhone 后侧载实机与真号联调 |
+| M5 视觉 1:1 对齐、实机联调与动效精修 | 10% | 0% | — | 全部 9 个 UI 文件 1:1 重构代码已落盘待 `macos-26` CI 编译验证与 iDroid 复验（暂不加分） |

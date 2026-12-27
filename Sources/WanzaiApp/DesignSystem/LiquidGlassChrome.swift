@@ -21,6 +21,38 @@ public struct WanzaiGlassCard<Content: View>: View {
     }
 }
 
+public struct FocusGlassCardContainer<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private let cornerRadius: CGFloat
+    private let isFetching: Bool
+    private let isError: Bool
+    private let content: Content
+
+    public init(cornerRadius: CGFloat = 38, isFetching: Bool = false, isError: Bool = false, @ViewBuilder content: () -> Content) {
+        self.cornerRadius = cornerRadius
+        self.isFetching = isFetching
+        self.isError = isError
+        self.content = content()
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let rimTint: Color = isError ? Color(hex: 0xD47D73) : WanzaiBrand.qingdaiTeal
+        content
+            .glassEffect(.regular, in: shape)
+            .overlay {
+                shape.strokeBorder(.white.opacity(colorScheme == .dark ? 0.18 : 0.32), lineWidth: 0.8)
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                if isFetching || isError {
+                    shape.strokeBorder(rimTint.opacity(colorScheme == .dark ? 0.82 : 0.72), lineWidth: 1.5)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
 public struct WanzaiGlassChip<Content: View>: View {
     private let interactive: Bool
     private let content: Content

@@ -31,51 +31,65 @@ public struct AiBallView: View {
         }
     }
 
+    private var face: (width: CGFloat, height: CGFloat, y: CGFloat) {
+        switch observation.phase {
+        case .ready: return (0.095, 0.125, 0)
+        case .reading: return (0.118, 0.155, -0.015)
+        case .waiting: return (0.100, 0.135, -0.012)
+        case .unknown: return (0.145, 0.022, 0.030)
+        case .error: return (0.110, 0.135, 0.020)
+        }
+    }
+
     public var body: some View {
         ZStack {
-            if colorScheme == .dark {
+            if colorScheme == .dark || observation.phase == .reading || observation.phase == .waiting || observation.phase == .error {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [tint.opacity(0.32), tint.opacity(0.0)],
+                            colors: [tint.opacity(0.22), tint.opacity(0.0)],
                             center: .center,
-                            startRadius: diameter * 0.35,
-                            endRadius: diameter * 0.68
+                            startRadius: diameter * 0.38,
+                            endRadius: diameter * (diameter <= 40 ? 0.59 : 0.68)
                         )
                     )
-                    .frame(width: diameter * 1.36, height: diameter * 1.36)
+                    .frame(width: diameter * (diameter <= 40 ? 1.18 : 1.36), height: diameter * (diameter <= 40 ? 1.18 : 1.36))
                     .allowsHitTesting(false)
             }
+            Circle()
+                .fill(Color(hex: 0xD6D3CD))
+                .shadow(color: .black.opacity(colorScheme == .dark ? 0.38 : 0.14), radius: diameter * 0.16, x: 0, y: diameter * 0.10)
             Canvas { context, size in
                 let rect = CGRect(origin: .zero, size: size)
                 let sphere = Path(ellipseIn: rect.insetBy(dx: 1, dy: 1))
-                let colors = colorScheme == .dark
-                    ? [Color(hex: 0x62737C), Color(hex: 0x2F3B42), Color(hex: 0x1A2328)]
-                    : [Color(hex: 0x4E5C64), Color(hex: 0x242E34), Color(hex: 0x12191C)]
-                context.fill(sphere, with: .radialGradient(Gradient(colors: colors), center: CGPoint(x: size.width * 0.32, y: size.height * 0.25), startRadius: 1, endRadius: size.width * 0.85))
-                context.stroke(sphere, with: .color(tint.opacity(colorScheme == .dark ? 0.78 : (observation.phase == .ready ? 0.52 : 0.28))), lineWidth: colorScheme == .dark ? 1.6 : 1.2)
-                let shine = Path(ellipseIn: CGRect(x: size.width * 0.20, y: size.height * 0.12, width: size.width * 0.35, height: size.height * 0.18))
-                context.fill(shine, with: .linearGradient(Gradient(colors: [.white.opacity(0.24), .white.opacity(0)]), startPoint: CGPoint(x: size.width * 0.36, y: size.height * 0.12), endPoint: CGPoint(x: size.width * 0.36, y: size.height * 0.3)))
-                let eyeY = size.height * 0.48 + gaze.height
+                let stops: [Gradient.Stop] = [
+                    .init(color: Color(hex: 0xF6F3EE), location: 0),
+                    .init(color: Color(hex: 0xF3F0E9), location: 0.62),
+                    .init(color: Color(hex: 0xD6D3CD), location: 1)
+                ]
+                context.fill(sphere, with: .radialGradient(Gradient(stops: stops), center: CGPoint(x: size.width * 0.38, y: size.height * 0.32), startRadius: 0, endRadius: size.width * 0.75))
+                context.stroke(sphere, with: .color(.white.opacity(0.55)), lineWidth: max(0.7, size.width * 0.012))
+                let eyeY = size.height * (0.5 + face.y) + gaze.height
                 let eyeShift = gaze.width
-                let eyeColor = Color(hex: 0xE5ECEB).opacity(0.92)
-                if observation.phase == .unknown {
-                    for x in [size.width * 0.39, size.width * 0.5, size.width * 0.61] {
-                        let dot = Path(ellipseIn: CGRect(x: x - 1.5 + eyeShift, y: eyeY - 1.5, width: 3, height: 3)); context.fill(dot, with: .color(eyeColor.opacity(0.75)))
-                    }
-                } else {
-                    for x in [size.width * 0.37 + eyeShift, size.width * 0.63 + eyeShift] {
-                        let eyeRect = CGRect(x: x - size.width * 0.055, y: eyeY - size.height * 0.035, width: size.width * 0.11, height: size.height * (observation.phase == .reading ? 0.055 : 0.085))
-                        var eye = Path(ellipseIn: eyeRect)
-                        if observation.phase == .error { eye = Path(); eye.move(to: CGPoint(x: eyeRect.minX, y: eyeRect.maxY)); eye.addLine(to: CGPoint(x: eyeRect.maxX, y: eyeRect.minY)) }
-                        context.stroke(eye, with: .color(eyeColor), style: StrokeStyle(lineWidth: max(1.4, size.width * 0.035), lineCap: .round))
+                let eyeColor = Color(hex: 0x111516)
+                for centerX in [-CGFloat(0.145), CGFloat(0.145)] {
+                    let width = size.width * face.width
+                    let height = max(size.height * face.height, size.height * 0.022)
+                    let eyeRect = CGRect(x: size.width * (0.5 + centerX) + eyeShift - width / 2, y: eyeY - height / 2, width: width, height: height)
+                    let eye = Path(roundedRect: eyeRect, cornerRadius: height / 2)
+                    if observation.phase == .error {
+                        var tilted = context
+                        tilted.translateBy(x: eyeRect.midX, y: eyeRect.midY)
+                        tilted.rotate(by: .degrees(centerX < 0 ? -10 : 10))
+                        tilted.translateBy(x: -eyeRect.midX, y: -eyeRect.midY)
+                        tilted.fill(eye, with: .color(eyeColor))
+                    } else {
+                        context.fill(eye, with: .color(eyeColor))
                     }
                 }
                 if observation.phase == .error {
-                    for x in [size.width * 0.37 + eyeShift, size.width * 0.63 + eyeShift] {
-                        var brow = Path(); brow.move(to: CGPoint(x: x - size.width * 0.075, y: eyeY - size.height * 0.10)); brow.addLine(to: CGPoint(x: x + size.width * 0.055, y: eyeY - size.height * 0.13))
-                        context.stroke(brow, with: .color(tint.opacity(0.75)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-                    }
+                    let marker = Path(ellipseIn: CGRect(x: size.width * 0.76, y: size.height * 0.72, width: size.width * 0.07, height: size.height * 0.07))
+                    context.fill(marker, with: .color(Color(hex: 0xD47D73).opacity(0.8)))
                 }
             }
         }

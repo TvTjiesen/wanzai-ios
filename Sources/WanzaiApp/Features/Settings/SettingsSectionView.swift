@@ -4,6 +4,7 @@ import WanzaiCore
 struct SettingsSectionView: View {
     @Environment(AppGraph.self) private var graph
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(WanzaiPrefsKeys.skyPreset) private var skyPresetRaw: String = SkyPresetID.auto.rawValue
 
     var body: some View {
         @Bindable var graph = graph
@@ -12,9 +13,8 @@ struct SettingsSectionView: View {
             List {
                 Section {
                     HStack(spacing: 12) {
-                        Image(systemName: "person.crop.circle.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(WanzaiBrand.qingdaiTeal)
+                        AiBallView(observation: graph.ballObservation, diameter: 48, statusSummary: graph.ballStatusSummary)
+                            .accessibilityLabel("连接状态：\(graph.ballStatusSummary)")
                         VStack(alignment: .leading, spacing: 3) {
                             Text(graph.isDemo ? DemoCampusData.studentName : "校内账号已登录")
                                 .font(.headline)
@@ -24,11 +24,83 @@ struct SettingsSectionView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                        Spacer(minLength: 4)
+                        Text(graph.isDemo ? "演示" : (graph.lastErrorMessage == nil ? "已连接" : "缓存"))
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background((graph.isDemo ? Color.secondary : (graph.lastErrorMessage == nil ? WanzaiBrand.qingdaiTeal : Color.orange)).opacity(0.12), in: Capsule())
+                            .foregroundStyle(graph.isDemo ? Color.secondary : (graph.lastErrorMessage == nil ? WanzaiBrand.qingdaiTeal : Color.orange))
                     }
                     .padding(.vertical, 4)
                 }
 
-                Section("外观与材质") {
+                Section("外观与天空壁纸") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("天空壁纸")
+                            .font(.subheadline.weight(.medium))
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 10) {
+                                ForEach(SkyPresetID.allCases) { preset in
+                                    let selected = skyPresetRaw == preset.rawValue
+                                    Button {
+                                        skyPresetRaw = preset.rawValue
+                                        WanzaiHaptics.select()
+                                    } label: {
+                                        VStack(spacing: 5) {
+                                            skyPreview(for: preset)
+                                                .frame(width: 48, height: 34)
+                                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(selected ? WanzaiBrand.qingdaiTeal : Color.primary.opacity(0.12), lineWidth: selected ? 2 : 1))
+                                                .overlay(alignment: .topTrailing) { if selected { Image(systemName: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.white).shadow(radius: 1).offset(x: 4, y: -4) } }
+                                            Text(preset.displayName)
+                                                .font(.caption2)
+                                                .foregroundStyle(selected ? WanzaiBrand.qingdaiTeal : .secondary)
+                                        }
+                                        .frame(minWidth: 48)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("天空壁纸：\(preset.displayName)")
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
+                                }
+                            }
+                        }
+                        .scrollIndicators(.hidden)
+                    }
+                    .padding(.vertical, 2)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("背景预设")
+                            .font(.subheadline.weight(.medium))
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 10) {
+                                ForEach(BackgroundPresetID.allCases) { preset in
+                                    let selected = graph.theme.backgroundPresetID == preset
+                                    Button {
+                                        graph.theme.backgroundPresetID = preset
+                                        WanzaiHaptics.select()
+                                    } label: {
+                                        VStack(spacing: 5) {
+                                            Circle()
+                                                .fill(WanzaiBackgroundPalette.palette(for: preset).paper(for: .light))
+                                                .frame(width: 38, height: 38)
+                                                .overlay(Circle().strokeBorder(selected ? WanzaiBrand.qingdaiTeal : Color.primary.opacity(0.12), lineWidth: selected ? 2 : 1))
+                                            Text(preset.displayName)
+                                                .font(.caption2)
+                                                .foregroundStyle(selected ? WanzaiBrand.qingdaiTeal : .secondary)
+                                        }
+                                        .frame(minWidth: 48)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("背景预设：\(preset.displayName)")
+                                    .accessibilityAddTraits(selected ? .isSelected : [])
+                                }
+                            }
+                        }
+                        .scrollIndicators(.hidden)
+                    }
                     Picker("背景预设", selection: $graph.theme.backgroundPresetID) {
                         ForEach(BackgroundPresetID.allCases) { preset in
                             Text(preset.displayName).tag(preset)
@@ -123,6 +195,19 @@ struct SettingsSectionView: View {
                 }
             }
         }
+    }
+
+    private func skyPreview(for preset: SkyPresetID) -> some View {
+        let look = SkyLook.of(preset)
+        return ZStack(alignment: .bottom) {
+            LinearGradient(colors: [look.top, look.mid ?? look.bottom, look.bottom], startPoint: .top, endPoint: .bottom)
+            HStack(alignment: .bottom, spacing: 0) {
+                Ellipse().fill(look.ridgeFar).frame(width: 34, height: 12).offset(x: 4, y: 4)
+                Ellipse().fill(look.ridgeNear).frame(width: 38, height: 10).offset(x: -7, y: 5)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(width: 48, height: 34)
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }
 

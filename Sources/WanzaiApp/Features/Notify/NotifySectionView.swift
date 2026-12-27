@@ -3,8 +3,10 @@ import WanzaiCore
 
 struct NotifySectionView: View {
     @Environment(AppGraph.self) private var graph
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedSegment = 0
     @State private var detailItem: NoticeDetailPayload?
+    @State private var showUnreadOnly = false
 
     private struct NoticeDetailPayload: Identifiable {
         let id: String
@@ -21,7 +23,8 @@ struct NotifySectionView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack {
+                    HStack(spacing: 10) {
+                        AiBallView(observation: graph.ballObservation, diameter: 34, statusSummary: graph.ballStatusSummary)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("通知").font(.largeTitle.bold())
                             HStack(spacing: 8) {
@@ -43,6 +46,27 @@ struct NotifySectionView: View {
                         }
                     }
 
+                    HStack(spacing: 8) {
+                        Button { graph.path.append(.todoBoard) } label: {
+                            Label("待办", systemImage: "checklist").font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10).padding(.vertical, 6).background(.thinMaterial, in: Capsule())
+                        }.buttonStyle(.plain)
+                        Button { graph.path.append(.rollcall) } label: {
+                            Label("签到", systemImage: "person.badge.clock").font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10).padding(.vertical, 6).background(.thinMaterial, in: Capsule())
+                        }.buttonStyle(.plain)
+                        Spacer()
+                        Button {
+                            showUnreadOnly.toggle()
+                        } label: {
+                            Label(showUnreadOnly ? "全部" : "只看未读", systemImage: showUnreadOnly ? "tray.full" : "envelope.badge")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(WanzaiBrand.qingdaiTeal)
+                        .accessibilityLabel(showUnreadOnly ? "显示全部通知" : "只显示未读通知")
+                    }
+
                     Picker("通知分类", selection: $selectedSegment) {
                         Text("广播").tag(0)
                         Text("消息").tag(1)
@@ -50,14 +74,14 @@ struct NotifySectionView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    LazyVStack(spacing: 10) {
+                    LazyVStack(spacing: 0) {
                         ForEach(currentItems) { item in
-                            let unread = !graph.readMessageIDs.contains(item.id) && originalUnread(id: item.id)
+                            let unread = graph.isUnread(id: item.id, original: originalUnread(id: item.id))
+                            if !showUnreadOnly || unread {
                             Button {
-                                graph.markNoticeRead(id: item.id)
                                 detailItem = item
                             } label: {
-                                WanzaiGlassCard(cornerRadius: 20, padding: 14, interactive: true) {
+                                VStack(alignment: .leading, spacing: 9) {
                                     VStack(alignment: .leading, spacing: 8) {
                                         HStack(alignment: .center, spacing: 8) {
                                             if unread {
@@ -85,15 +109,22 @@ struct NotifySectionView: View {
                                         .foregroundStyle(.tertiary)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 14)
+                                    Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5).padding(.leading, 14)
                                 }
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(WanzaiPressScaleButtonStyle())
+                            }
                         }
                     }
+                    .background(WanzaiBackgroundPalette.palette(for: graph.theme.backgroundPresetID).cardSurface(for: colorScheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, 28)
+                .padding(.bottom, 96)
             }
             .refreshable {
                 await graph.refreshIfLive()
@@ -113,6 +144,14 @@ struct NotifySectionView: View {
                         Text("来源：\(item.source)").font(.subheadline).foregroundStyle(.secondary)
                         Divider()
                         Text(item.summary).font(.body)
+                        Button {
+                            graph.markNoticeRead(id: item.id)
+                        } label: {
+                            Label(graph.isUnread(id: item.id, original: originalUnread(id: item.id)) ? "标为已读" : "已读", systemImage: "checkmark.circle")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(WanzaiBrand.qingdaiTeal)
+                        .disabled(!graph.isUnread(id: item.id, original: originalUnread(id: item.id)))
                     }
                     .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)

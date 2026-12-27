@@ -87,3 +87,247 @@ public struct WanzaiPressScaleButtonStyle: ButtonStyle {
             .animation(reduceMotion ? nil : WanzaiMotion.springPress, value: configuration.isPressed)
     }
 }
+
+public enum WanzaiPrefsKeys {
+    public static let skyPreset = "wanzai_sky_preset"
+    public static let showWeekend = "wanzai_show_weekend"
+}
+
+public enum SkyPresetID: String, CaseIterable, Identifiable, Sendable {
+    case auto, morning, dusk, night, slate, aurora, blossom
+
+    public var id: String { rawValue }
+    public var displayName: String {
+        switch self {
+        case .auto: "跟随时间"
+        case .morning: "清晨"
+        case .dusk: "黄昏"
+        case .night: "夜航"
+        case .slate: "青灰"
+        case .aurora: "极光"
+        case .blossom: "樱雾"
+        }
+    }
+    public var hint: String {
+        switch self {
+        case .auto: "随时光流转，自动变换天色"
+        case .morning: "浅蓝晨光，柔和清透"
+        case .dusk: "暮蓝与暖橙交融"
+        case .night: "深蓝夜空，静谧月色"
+        case .slate: "沉静青灰，山影如墨"
+        case .aurora: "紫色天幕，金色微光"
+        case .blossom: "玫瑰暮色，轻柔樱雾"
+        }
+    }
+}
+
+public struct SkyLook: Sendable {
+    public let top: Color
+    public let mid: Color?
+    public let bottom: Color
+    public let ridgeFar: Color
+    public let ridgeNear: Color
+    public let ink: Color
+    public let lightIcons: Bool
+    private let topHex: UInt32
+    private let midHex: UInt32?
+    private let bottomHex: UInt32
+
+    private init(top: UInt32, mid: UInt32? = nil, bottom: UInt32, ridgeFar: UInt32, ridgeNear: UInt32, ink: Color, lightIcons: Bool) {
+        self.top = Color(hex: top)
+        self.mid = mid.map { Color(hex: $0) }
+        self.bottom = Color(hex: bottom)
+        self.ridgeFar = Color(hex: ridgeFar)
+        self.ridgeNear = Color(hex: ridgeNear)
+        self.ink = ink
+        self.lightIcons = lightIcons
+        topHex = top; midHex = mid; bottomHex = bottom
+    }
+
+    public func color(at f: Double) -> Color {
+        let x = f.isFinite ? min(1, max(0, f)) : 0
+        func channel(_ hex: UInt32, _ shift: UInt32) -> Double { Double((hex >> shift) & 0xFF) / 255 }
+        func component(_ shift: UInt32) -> Double {
+            let a = channel(topHex, shift), b = channel(bottomHex, shift)
+            let m = midHex.map { channel($0, shift) } ?? (a + (b - a) * 0.46)
+            return x <= 0.46 ? a + (m - a) * (x / 0.46) : m + (b - m) * ((x - 0.46) / 0.54)
+        }
+        return Color(.sRGB, red: component(16), green: component(8), blue: component(0), opacity: 1)
+    }
+
+    public static func of(_ preset: SkyPresetID, hour: Int = Calendar.current.component(.hour, from: Date())) -> SkyLook {
+        switch preset {
+        case .morning:
+            return .init(top: 0xA9C0DC, bottom: 0xF4F4F7, ridgeFar: 0x8297B5, ridgeNear: 0x617593, ink: Color(hex: 0x1A1917), lightIcons: false)
+        case .dusk:
+            return .init(top: 0x46517A, bottom: 0xECA47B, ridgeFar: 0x343D5A, ridgeNear: 0x202840, ink: .white, lightIcons: true)
+        case .night:
+            return .init(top: 0x0A1226, bottom: 0x263252, ridgeFar: 0x111A30, ridgeNear: 0x070B16, ink: .white, lightIcons: true)
+        case .slate:
+            return .init(top: 0x131F25, mid: 0x22373C, bottom: 0x2C3A3E, ridgeFar: 0x0D171B, ridgeNear: 0x070D10, ink: .white, lightIcons: true)
+        case .aurora:
+            return .init(top: 0x2A1D4A, mid: 0x6A3F9E, bottom: 0xE9B44C, ridgeFar: 0x231838, ridgeNear: 0x150E22, ink: .white, lightIcons: true)
+        case .blossom:
+            return .init(top: 0x3C2333, mid: 0xA75B79, bottom: 0xF7E3EA, ridgeFar: 0x321C2A, ridgeNear: 0x1F1119, ink: .white, lightIcons: true)
+        case .auto:
+            switch hour {
+            case 5...7:
+                return .init(top: 0x8EA7CE, bottom: 0xF7EEF2, ridgeFar: 0x6D7E9E, ridgeNear: 0x4F5F78, ink: Color(hex: 0x1A1917), lightIcons: false)
+            case 8...16:
+                return .init(top: 0xA9CBD8, mid: 0xC9DEE5, bottom: 0xF4F6FA, ridgeFar: 0x4A676C, ridgeNear: 0x354D50, ink: Color(hex: 0x1A1917), lightIcons: false)
+            case 17...19:
+                return .init(top: 0x4A5578, bottom: 0xF0A97A, ridgeFar: 0x3A4360, ridgeNear: 0x252E47, ink: .white, lightIcons: true)
+            case 20...22:
+                return .init(top: 0x1B2545, bottom: 0x3D4A72, ridgeFar: 0x232C4A, ridgeNear: 0x141B32, ink: .white, lightIcons: true)
+            default:
+                return .init(top: 0x141C36, mid: 0x1F2A4A, bottom: 0x2E3A5E, ridgeFar: 0x101A33, ridgeNear: 0x070B1C, ink: .white, lightIcons: true)
+            }
+        }
+    }
+}
+
+public struct HomeSkyView: View {
+    private let preset: SkyPresetID
+    private let height: CGFloat
+    private let pullExtra: CGFloat
+    private let pageBackground: Color
+    private let hourOverride: Int?
+
+    public init(preset: SkyPresetID, height: CGFloat = 264, pullExtra: CGFloat = 0, pageBackground: Color, hourOverride: Int? = nil) {
+        self.preset = preset; self.height = height; self.pullExtra = pullExtra
+        self.pageBackground = pageBackground; self.hourOverride = hourOverride
+    }
+
+    public var body: some View {
+        let hour = hourOverride ?? Calendar.current.component(.hour, from: Date())
+        let look = SkyLook.of(preset, hour: hour)
+        let nocturnal = preset == .night || preset == .slate || preset == .aurora || (preset == .auto && !(5...19).contains(hour))
+        GeometryReader { geometry in
+            let w = geometry.size.width
+            let h = geometry.size.height
+            ZStack {
+                LinearGradient(stops: [
+                    .init(color: look.top, location: 0),
+                    .init(color: look.mid ?? look.color(at: 0.46), location: 0.46),
+                    .init(color: look.bottom, location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+                celestialGlow(nocturnal: nocturnal, width: w, height: h)
+                ridge(width: w, height: h, near: false).fill(look.ridgeFar)
+                ridge(width: w, height: h, near: true).fill(look.ridgeNear)
+                // Sample smoothstep rather than a linear veil: both endpoints have zero slope.
+                LinearGradient(stops: (0...48).map { index in
+                    let t = Double(index) / 48
+                    return Gradient.Stop(color: pageBackground.opacity(t * t * (3 - 2 * t)), location: CGFloat(0.74 + 0.26 * t))
+                }, startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .frame(height: max(0, height + pullExtra))
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func celestialGlow(nocturnal: Bool, width: CGFloat, height: CGFloat) -> some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [
+                    (nocturnal ? Color(hex: 0xDCE9FF) : Color(hex: 0xFFEAC5)).opacity(nocturnal ? 0.22 : 0.38), .clear
+                ], center: .center, startRadius: 0, endRadius: height * 0.29))
+                .frame(width: height * 0.58, height: height * 0.58)
+                .position(x: width * 0.78, y: height * 0.25)
+            Circle()
+                .fill((nocturnal ? Color(hex: 0xE7EEFA) : Color(hex: 0xFFF0D3)).opacity(nocturnal ? 0.85 : 0.58))
+                .frame(width: nocturnal ? 14 : 27, height: nocturnal ? 14 : 27)
+                .blur(radius: nocturnal ? 0.25 : 4)
+                .position(x: width * 0.78, y: height * 0.25)
+            if nocturnal {
+                Canvas { context, size in
+                    let stars: [CGPoint] = [.init(x: 0.12, y: 0.15), .init(x: 0.31, y: 0.29), .init(x: 0.52, y: 0.11), .init(x: 0.66, y: 0.37), .init(x: 0.91, y: 0.13)]
+                    for (index, point) in stars.enumerated() {
+                        let r: CGFloat = index.isMultiple(of: 2) ? 0.9 : 0.6
+                        context.fill(Path(ellipseIn: CGRect(x: point.x * size.width - r, y: point.y * size.height - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(0.55)))
+                    }
+                }
+            }
+        }
+    }
+
+    private func ridge(width w: CGFloat, height h: CGFloat, near: Bool) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: 0, y: h * (near ? 0.82 : 0.73)))
+            if near {
+                path.addCurve(to: CGPoint(x: w * 0.52, y: h * 0.79), control1: CGPoint(x: w * 0.18, y: h * 0.66), control2: CGPoint(x: w * 0.32, y: h * 0.91))
+                path.addCurve(to: CGPoint(x: w, y: h * 0.80), control1: CGPoint(x: w * 0.74, y: h * 0.63), control2: CGPoint(x: w * 0.87, y: h * 0.75))
+            } else {
+                path.addCurve(to: CGPoint(x: w * 0.49, y: h * 0.70), control1: CGPoint(x: w * 0.15, y: h * 0.56), control2: CGPoint(x: w * 0.29, y: h * 0.62))
+                path.addCurve(to: CGPoint(x: w, y: h * 0.65), control1: CGPoint(x: w * 0.70, y: h * 0.81), control2: CGPoint(x: w * 0.80, y: h * 0.52))
+            }
+            path.addLine(to: CGPoint(x: w, y: h))
+            path.addLine(to: CGPoint(x: 0, y: h))
+            path.closeSubpath()
+        }
+    }
+}
+
+public struct CountdownRingView: View {
+    private let minutes: Int
+    private let fraction: Double
+    private let trackColor: Color
+    private let accentColor: Color
+    private let unitLabel: String
+
+    public init(minutes: Int, fraction: Double, trackColor: Color, accentColor: Color, unitLabel: String = "分") {
+        self.minutes = minutes; self.fraction = fraction; self.trackColor = trackColor
+        self.accentColor = accentColor; self.unitLabel = unitLabel
+    }
+
+    public var body: some View {
+        ZStack {
+            if fraction >= 0 {
+                Circle().strokeBorder(trackColor, lineWidth: 4.4)
+                Circle().trim(from: 0, to: fraction.isFinite ? CGFloat(min(1, max(0, fraction))) : 0)
+                    .stroke(accentColor, style: StrokeStyle(lineWidth: 4.4, lineCap: .butt))
+                    .padding(2.2)
+                    .rotationEffect(.degrees(-90))
+            }
+            VStack(spacing: 0) {
+                Text("\(min(999, max(0, minutes)))")
+                    .font(.system(size: 12, weight: .bold)).monospacedDigit()
+                Text(unitLabel).font(.system(size: 10))
+            }
+        }
+        .frame(width: 49, height: 49)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(min(999, max(0, minutes)))\(unitLabel)")
+    }
+}
+
+public enum WanzaiCoursePalette {
+    public static func style(for courseID: Int, isDark: Bool) -> (background: Color, spine: Color, ink: Color) {
+        let hues: [(light: UInt32, dark: UInt32, ink: UInt32)] = [
+            (0x287D78, 0x71CFC3, 0x174B47), // teal
+            (0x3980B3, 0x82C4F1, 0x204F73), // sky
+            (0x6265AD, 0xA7AEF0, 0x393C74), // indigo
+            (0x8B6099, 0xCEA3DE, 0x5C3D69), // plum
+            (0xC57363, 0xF0AA98, 0x783E34), // coral
+            (0xB88A37, 0xE8C278, 0x70521E), // amber
+            (0x718C62, 0xB0CC9B, 0x455A38), // sage
+            (0x458C72, 0x8FD8B6, 0x295642), // mint
+            (0x6D8095, 0xB2C4DB, 0x405166), // slate
+            (0xB66D8A, 0xE8AAC5, 0x713C54)  // rose
+        ]
+        let index = Int(courseID.magnitude % UInt(hues.count))
+        let hue = hues[index]
+        let spine = Color(hex: isDark ? hue.dark : hue.light)
+        // Composite the tint onto an opaque paper/deep base so overlapping courses stay legible.
+        let base: UInt32 = isDark ? 0x171C1D : 0xFFFEFB
+        let color: UInt32 = isDark ? hue.dark : hue.light
+        let alpha = isDark ? 0.25 : 0.14
+        func component(_ shift: UInt32) -> Double {
+            let a = Double((base >> shift) & 0xFF), b = Double((color >> shift) & 0xFF)
+            return (a + (b - a) * alpha) / 255
+        }
+        let background = Color(.sRGB, red: component(16), green: component(8), blue: component(0), opacity: 1)
+        return (background, spine, Color(hex: isDark ? 0xF3F4F1 : hue.ink))
+    }
+}
