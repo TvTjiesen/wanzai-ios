@@ -19,7 +19,7 @@ public enum TronParsers: Sendable {
         list(root, keys: ["courses", "data"]).compactMap { row in
             guard let id = integer(row["id"]), let name = string(row["name"]) else { return nil }
             let instructors = row["instructors"]?.arrayValue?.compactMap { named($0["name"]) }.joined(separator: "、") ?? ""
-            return CampusCourse(id: id, name: name, courseCode: string(row["course_code"]) ?? "", teachingClass: string(row["display_name"]) ?? string(row["teachingClass"]) ?? "", department: named(row["department"]) ?? "", credit: string(row["credit"]) ?? row["credit"]?.doubleValue.map(String.init) ?? "", teachers: instructors, semesterName: named(row["academic_year"]) ?? named(row["semester"]) ?? "")
+            return CampusCourse(id: id, name: name, courseCode: string(row["course_code"]) ?? "", teachingClass: string(row["display_name"]) ?? string(row["teachingClass"]) ?? "", department: named(row["department"]) ?? "", credit: string(row["credit"]) ?? row["credit"]?.doubleValue.map { String($0) } ?? "", teachers: instructors, semesterName: named(row["academic_year"]) ?? named(row["semester"]) ?? "")
         }
     }
     public static func parseTodos(_ root: JSONValue) -> [TodoItem] {
