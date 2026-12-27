@@ -16,9 +16,11 @@ struct SettingsSectionView: View {
                             .font(.largeTitle)
                             .foregroundStyle(WanzaiBrand.qingdaiTeal)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(DemoCampusData.studentName)
+                            Text(graph.isDemo ? DemoCampusData.studentName : "校内账号已登录")
                                 .font(.headline)
-                            Text("演示账号 \(DemoCampusData.demoAccount) · 纯内存离线模式")
+                            Text(graph.isDemo
+                                 ? "演示账号 \(DemoCampusData.demoAccount) · 纯内存离线模式"
+                                 : (graph.lastErrorMessage == nil ? "实时会话有效 · 凭据存 Keychain" : "部分数据已回退缓存"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -39,6 +41,9 @@ struct SettingsSectionView: View {
                     }
                     NavigationLink("外观预览与说明") {
                         AppearanceSettingsView()
+                    }
+                    NavigationLink("首页快捷入口（最多 4 项）") {
+                        QuickActionsEditorView()
                     }
                 }
 
@@ -118,5 +123,62 @@ struct SettingsSectionView: View {
                 }
             }
         }
+    }
+}
+
+struct QuickActionsEditorView: View {
+    @Environment(AppGraph.self) private var graph
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(HomeQuickActionCatalog.all) { spec in
+                    let isSelected = graph.theme.homeQuickActions.contains(spec.id)
+                    Button {
+                        WanzaiHaptics.select()
+                        var current = graph.theme.homeQuickActions
+                        if let idx = current.firstIndex(of: spec.id) {
+                            if current.count > 1 {
+                                current.remove(at: idx)
+                            }
+                        } else if current.count < 4 {
+                            current.append(spec.id)
+                        }
+                        graph.updateQuickActions(current)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: spec.symbolName)
+                                .foregroundStyle(WanzaiBrand.qingdaiTeal)
+                                .frame(width: 24)
+                            Text(spec.title)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if isSelected {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(WanzaiBrand.qingdaiTeal)
+                            } else if graph.theme.homeQuickActions.count >= 4 {
+                                Text("已满")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                Text("已选 \(graph.theme.homeQuickActions.count) / 4 项")
+            } footer: {
+                Text("选择固定在首页「此刻」卡片下方的 4 个常用快捷入口，改动会自动持久化。")
+            }
+
+            Section {
+                Button("恢复默认快捷入口") {
+                    WanzaiHaptics.tap()
+                    graph.updateQuickActions(HomeQuickActionCatalog.defaults)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("首页快捷入口")
     }
 }

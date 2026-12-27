@@ -156,4 +156,42 @@ final class WanzaiAppSmokeTests: XCTestCase {
         )
         XCTAssertTrue(plans.allSatisfy { $0.fireDate > reference })
     }
+
+    func testTimetableFiltersByWeekAndDay() {
+        let graph = AppGraph.demo()
+        graph.scheduleSlots = [
+            ScheduleSlot(id: "s1", courseID: 1, courseName: "单周课", dayOfWeek: 2, periodStart: 1, periodEnd: 2, weekStart: 1, weekEnd: 8, timeLabel: "08:00-09:35", teacher: "A", room: "R1", sourceLabel: "演示", sectionLabel: "1-2"),
+            ScheduleSlot(id: "s2", courseID: 2, courseName: "后半学期课", dayOfWeek: 2, periodStart: 3, periodEnd: 4, weekStart: 9, weekEnd: 16, timeLabel: "09:50-11:25", teacher: "B", room: "R2", sourceLabel: "演示", sectionLabel: "3-4")
+        ]
+        XCTAssertEqual(graph.slots(forDay: 2, inWeek: 4).map(\.id), ["s1"])
+        XCTAssertEqual(graph.slots(forDay: 2, inWeek: 12).map(\.id), ["s2"])
+        XCTAssertTrue(graph.slots(forDay: 3, inWeek: 4).isEmpty)
+    }
+
+    func testUnreadCountPrefersLiveAndLogoutResetsToDemo() {
+        let store = InMemorySecureStore()
+        let services = LiveServices(store: store)
+        services.httpCache.write(key: "k", value: "v")
+        let graph = AppGraph(isDemo: false, liveServices: services)
+        graph.liveUnreadCount = 7
+        graph.lastErrorMessage = "HTTP 500"
+        graph.lastScannedRollcallCode = "qr-1"
+        XCTAssertEqual(graph.unreadCount, 7)
+
+        graph.logoutPortal()
+        XCTAssertTrue(graph.isDemo)
+        XCTAssertEqual(graph.portalSessionState, .loggedOut)
+        XCTAssertNil(graph.liveUnreadCount)
+        XCTAssertNil(graph.lastErrorMessage)
+        XCTAssertNil(graph.lastScannedRollcallCode)
+        XCTAssertEqual(services.httpCache.totalBytes(), 0)
+    }
+
+    func testQuickActionUpdateNormalizesAndCapsToFour() {
+        let graph = AppGraph.demo()
+        graph.updateQuickActions(["timetable", "timetable", "unknown_id", "jw", "messages", "todo", "rollcall"])
+        XCTAssertEqual(graph.theme.homeQuickActions, ["timetable", "jw", "messages", "todo"])
+        graph.updateQuickActions(["invalid"])
+        XCTAssertEqual(graph.theme.homeQuickActions, HomeQuickActionCatalog.defaults)
+    }
 }

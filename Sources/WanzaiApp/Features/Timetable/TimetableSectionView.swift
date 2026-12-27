@@ -4,6 +4,8 @@ import WanzaiCore
 struct TimetableSectionView: View {
     @Environment(AppGraph.self) private var graph
     @State private var displayMode = 0
+    @State private var selectedDay = 1
+    @State private var didInitializeDay = false
     @State private var selectedCourse: CampusCourse?
 
     private let dayNames = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
@@ -39,9 +41,13 @@ struct TimetableSectionView: View {
                     weekSelectorBar
 
                     if displayMode == 0 {
-                        dayListView(slots: graph.todaySlots())
+                        daySelectorBar(week: weekInfo.week)
+                        dayListView(
+                            slots: graph.slots(forDay: selectedDay, inWeek: weekInfo.week),
+                            emptyLabel: "第 \(weekInfo.week) 周\(dayNames[max(0, min(6, selectedDay - 1))])无排课"
+                        )
                     } else {
-                        weekOverviewView
+                        weekOverviewView(week: weekInfo.week)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -50,6 +56,12 @@ struct TimetableSectionView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear {
+            if !didInitializeDay {
+                selectedDay = graph.currentISOWeekday()
+                didInitializeDay = true
+            }
+        }
         .sheet(item: $selectedCourse) { course in
             NavigationStack {
                 List {
@@ -106,10 +118,39 @@ struct TimetableSectionView: View {
         }
     }
 
-    private func dayListView(slots: [ScheduleSlot]) -> some View {
+    private func daySelectorBar(week: Int) -> some View {
+        HStack(spacing: 6) {
+            ForEach(1...7, id: \.self) { day in
+                let hasClasses = !graph.slots(forDay: day, inWeek: week).isEmpty
+                let isSelected = selectedDay == day
+                Button {
+                    WanzaiHaptics.select()
+                    selectedDay = day
+                } label: {
+                    VStack(spacing: 4) {
+                        Text(dayNames[day - 1])
+                            .font(.caption.weight(isSelected ? .semibold : .regular))
+                        Circle()
+                            .fill(hasClasses ? WanzaiBrand.qingdaiTeal : .clear)
+                            .frame(width: 4, height: 4)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(
+                        isSelected ? WanzaiBrand.qingdaiTeal.opacity(0.18) : .clear,
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    )
+                    .foregroundStyle(isSelected ? WanzaiBrand.qingdaiTeal : .secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func dayListView(slots: [ScheduleSlot], emptyLabel: String) -> some View {
         VStack(spacing: 12) {
             if slots.isEmpty {
-                ContentUnavailableView("暂无今日课程", systemImage: "calendar", description: Text("当前没有可显示的课程安排。"))
+                ContentUnavailableView(emptyLabel, systemImage: "calendar", description: Text("切换上方周次或星期可浏览其他课程安排。"))
                     .padding(.vertical, 36)
             } else {
                 ForEach(slots) { slot in
@@ -119,11 +160,15 @@ struct TimetableSectionView: View {
         }
     }
 
-    private var weekOverviewView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ForEach(1...5, id: \.self) { day in
-                let slots = graph.scheduleSlots.filter { $0.dayOfWeek == day }
-                if !slots.isEmpty {
+    private func weekOverviewView(week: Int) -> some View {
+        let activeDays = (1...7).filter { !graph.slots(forDay: $0, inWeek: week).isEmpty }
+        return VStack(alignment: .leading, spacing: 14) {
+            if activeDays.isEmpty {
+                ContentUnavailableView("第 \(week) 周暂无排课", systemImage: "calendar", description: Text("可切换上方教学周查看其他周次。"))
+                    .padding(.vertical, 36)
+            } else {
+                ForEach(activeDays, id: \.self) { day in
+                    let slots = graph.slots(forDay: day, inWeek: week)
                     VStack(alignment: .leading, spacing: 8) {
                         Text(dayNames[day - 1])
                             .font(.headline)

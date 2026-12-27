@@ -93,6 +93,7 @@ public final class TronclassClient: @unchecked Sendable {
             let request = HzcuRequest(url: url, method: "GET", headers: ["X-SESSION-ID": id, "X-Requested-With": "XMLHttpRequest", "Accept": "application/json, text/plain, */*"])
             let result = try await rateLimiter.gate(path: request.rateLimitKey) { [transport] in try await transport.execute(request) }
             if result.response.statusCode == 401 && attempt == 0 { setSessionID(nil); continue }
+            if result.response.statusCode == 401 { throw HzcuError.loginExpired(message: "智云课堂登录状态已失效") }
             guard (200..<300).contains(result.response.statusCode), let json = try? JSONValue.parse(jsonString: result.response.body) else { throw HzcuError.parse(message: "智云课堂响应无效") }
             return json
         }

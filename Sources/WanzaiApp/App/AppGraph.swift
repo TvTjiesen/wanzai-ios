@@ -146,12 +146,27 @@ final class AppGraph {
         AppGraph(isDemo: true, liveServices: LiveServices(store: store))
     }
 
+    static func production() -> AppGraph {
+        AppGraph(
+            isDemo: true,
+            liveServices: LiveServices(store: KeychainSecureStore()),
+            themeStore: ThemePreferencesStore(userDefaults: .standard)
+        )
+    }
+
     func restoreSessionInBackground() {
         guard let services = liveServices else { return }
         fetch(key: "session-restore") { [weak self] in
             let restored = await services.restorePairedSession()
             await MainActor.run {
-                self?.portalSessionState = restored
+                guard let self else { return }
+                self.portalSessionState = restored
+                if restored == .loggedIn {
+                    self.isDemo = false
+                    self.fetch(key: "live-restore-refresh") { [weak self] in
+                        await self?.refreshLiveCampusData()
+                    }
+                }
             }
         }
     }
@@ -355,10 +370,34 @@ final class AppGraph {
     }
 
     var unreadCount: Int {
+        if !isDemo, let liveUnreadCount {
+            return max(0, liveUnreadCount)
+        }
         let b = broadcasts.filter { $0.isUnread && !readMessageIDs.contains($0.id) }.count
         let m = messages.filter { $0.isUnread && !readMessageIDs.contains($0.id) }.count
         let n = news.filter { $0.isUnread && !readMessageIDs.contains($0.id) }.count
         return b + m + n
+    }
+
+    func updateQuickActions(_ ids: [String]) {
+        let normalized = Array(HomeQuickActionCatalog.normalize(ids).prefix(4))
+        theme.homeQuickActions = normalized.isEmpty ? HomeQuickActionCatalog.defaults : normalized
+    }
+
+    func currentISOWeekday(on date: Date = Date()) -> Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.firstWeekday = 2
+        let weekday = calendar.component(.weekday, from: date)
+        return weekday == 1 ? 7 : weekday - 1
+    }
+
+    func slots(forDay day: Int, inWeek week: Int) -> [ScheduleSlot] {
+        scheduleSlots
+            .filter { $0.dayOfWeek == day && ($0.weekStart...$0.weekEnd).contains(week) }
+            .sorted {
+                if $0.periodStart != $1.periodStart { return $0.periodStart < $1.periodStart }
+                return $0.courseName < $1.courseName
+            }
     }
 
     var ballObservation: HomeBallObservation {

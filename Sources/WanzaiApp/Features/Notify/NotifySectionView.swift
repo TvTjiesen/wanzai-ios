@@ -22,7 +22,21 @@ struct NotifySectionView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text("通知").font(.largeTitle.bold())
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("通知").font(.largeTitle.bold())
+                            HStack(spacing: 8) {
+                                if graph.isDemo {
+                                    WanzaiStatusBadge(text: "演示", tint: .secondary)
+                                } else if graph.lastErrorMessage != nil {
+                                    WanzaiStatusBadge(text: "缓存回退", tint: Color(hex: 0xD8AE68))
+                                } else {
+                                    WanzaiStatusBadge(text: "已连接", tint: WanzaiBrand.qingdaiTeal)
+                                }
+                                Text(unreadSummaryText)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                         Spacer()
                         WanzaiFloatingActionCircle(systemImage: "magnifyingglass", accessibilityLabel: "搜索通知") {
                             graph.searchPresented = true
@@ -81,6 +95,9 @@ struct NotifySectionView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 28)
             }
+            .refreshable {
+                await graph.refreshIfLive()
+            }
         }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $detailItem) { item in
@@ -121,6 +138,13 @@ struct NotifySectionView: View {
         default:
             return graph.news.map { NoticeDetailPayload(id: $0.id, title: $0.title, summary: $0.summary, source: $0.source, timeLabel: $0.timeLabel, category: $0.category) }
         }
+    }
+
+    private var unreadSummaryText: String {
+        if !graph.isDemo {
+            return graph.liveUnreadCount.map { "未读 \($0) 条" } ?? "未读 未知 / —"
+        }
+        return "未读 \(graph.unreadCount) 条"
     }
 
     private func originalUnread(id: String) -> Bool {

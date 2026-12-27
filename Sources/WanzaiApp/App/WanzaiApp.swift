@@ -3,7 +3,7 @@ import WanzaiCore
 
 @main
 struct WanzaiApp: App {
-    @State private var graph = AppGraph.demo()
+    @State private var graph = AppGraph.production()
 
     private var preferredScheme: ColorScheme? {
         switch graph.theme.colorSchemeMode {
@@ -19,6 +19,9 @@ struct WanzaiApp: App {
                 .environment(graph)
                 .preferredColorScheme(preferredScheme)
                 .tint(WanzaiBrand.qingdaiTeal)
+                .task {
+                    graph.restoreSessionInBackground()
+                }
         }
     }
 }
