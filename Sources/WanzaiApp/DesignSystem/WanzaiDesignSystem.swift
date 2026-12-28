@@ -9,16 +9,47 @@ public extension Color {
 }
 
 public enum WanzaiBrand {
-    public static let qingdaiTeal = Color(uiColor: UIColor { traits in
+    /// Android true-source brand accent (`DesignTokens.kt` `Tone.ok`): Indigo `#3E4E9E` / dark `#8E9CE8`.
+    public static let indigo = Color(uiColor: UIColor { traits in
         if traits.userInterfaceStyle == .dark {
-            return UIColor(red: 0x7F / 255.0, green: 0xD1 / 255.0, blue: 0xC6 / 255.0, alpha: 1.0)
+            return UIColor(red: 0x8E / 255.0, green: 0x9C / 255.0, blue: 0xE8 / 255.0, alpha: 1.0)
         }
-        return UIColor(red: 0x2E / 255.0, green: 0x6B / 255.0, blue: 0x64 / 255.0, alpha: 1.0)
+        return UIColor(red: 0x3E / 255.0, green: 0x4E / 255.0, blue: 0x9E / 255.0, alpha: 1.0)
     })
-    public static let lightTeal = Color(hex: 0x2E6B64)
-    public static let darkModeAccent = Color(hex: 0x7FD1C6)
-    public static let warmPaper = Color(hex: 0xF4F0E8)
-    public static let ink = Color(hex: 0x1E2422)
+    /// Compatibility alias pointing to the active Indigo brand token so existing call sites stay green.
+    public static let qingdaiTeal = indigo
+    public static let lightIndigo = Color(hex: 0x3E4E9E)
+    public static let darkModeAccent = Color(hex: 0x8E9CE8)
+    public static let warn = Color(uiColor: UIColor { traits in
+        if traits.userInterfaceStyle == .dark {
+            return UIColor(red: 0xE0 / 255.0, green: 0x92 / 255.0, blue: 0x70 / 255.0, alpha: 1.0)
+        }
+        return UIColor(red: 0xB6 / 255.0, green: 0x5E / 255.0, blue: 0x3D / 255.0, alpha: 1.0)
+    })
+    public static let quiet = Color(uiColor: UIColor { traits in
+        if traits.userInterfaceStyle == .dark {
+            return UIColor(red: 0xA3 / 255.0, green: 0xA9 / 255.0, blue: 0xAF / 255.0, alpha: 1.0)
+        }
+        return UIColor(red: 0x66 / 255.0, green: 0x6B / 255.0, blue: 0x71 / 255.0, alpha: 1.0)
+    })
+    public static let warmPaper = Color(hex: 0xF4F6F8)
+    public static let ink = Color(uiColor: UIColor { traits in
+        if traits.userInterfaceStyle == .dark {
+            return UIColor(red: 0xF2 / 255.0, green: 0xEF / 255.0, blue: 0xE7 / 255.0, alpha: 1.0)
+        }
+        return UIColor(red: 0x1A / 255.0, green: 0x19 / 255.0, blue: 0x17 / 255.0, alpha: 1.0)
+    })
+}
+
+/// Android `DesignTokens.kt` calibrated typography ladder.
+public enum WanzaiType {
+    public static let homeDate: CGFloat = 26
+    public static let homeDateCompact: CGFloat = 24
+    public static let homeFocus: CGFloat = 20
+    public static let body: CGFloat = 15
+    public static let secondary: CGFloat = 13
+    public static let caption: CGFloat = 11
+    public static let micro: CGFloat = 10
 }
 
 public struct WanzaiBackgroundPalette: Sendable {
@@ -35,7 +66,13 @@ public struct WanzaiBackgroundPalette: Sendable {
     }
 
     public func stops(for colorScheme: ColorScheme) -> [Color] { colorScheme == .dark ? darkStops : lightStops }
-    public func paper(for colorScheme: ColorScheme) -> Color { stops(for: colorScheme).first ?? WanzaiBrand.warmPaper }
+    /// Matches Android `BackgroundPresets.kt:99`: `lightStops[1]` in light mode, `darkStops.last` in dark mode.
+    public func paper(for colorScheme: ColorScheme) -> Color {
+        if colorScheme == .dark {
+            return darkStops.last ?? Color(hex: 0x171A1B)
+        }
+        return lightStops.indices.contains(1) ? lightStops[1] : (lightStops.first ?? WanzaiBrand.warmPaper)
+    }
     public func cardSurface(for colorScheme: ColorScheme) -> Color { colorScheme == .dark ? cardDark : cardLight }
 
     public static func palette(for id: BackgroundPresetID) -> WanzaiBackgroundPalette {
@@ -202,6 +239,23 @@ public struct HomeSkyView: View {
         let hour = hourOverride ?? Calendar.current.component(.hour, from: Date())
         let look = SkyLook.of(preset, hour: hour)
         let nocturnal = preset == .night || preset == .slate || preset == .aurora || (preset == .auto && !(5...19).contains(hour))
+        let clampedExtra = min(180, max(0, pullExtra))
+        let pullBlur = min(18, clampedExtra * 0.10)
+        ZStack {
+            // Unblurred base guarantees blurred edges never bleed paper white during overscroll pull.
+            skyLayer(look: look, nocturnal: nocturnal)
+            if pullBlur > 0.25 {
+                skyLayer(look: look, nocturnal: nocturnal)
+                    .blur(radius: pullBlur)
+            }
+        }
+        .frame(height: max(0, height + clampedExtra))
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func skyLayer(look: SkyLook, nocturnal: Bool) -> some View {
         GeometryReader { geometry in
             let w = geometry.size.width
             let h = geometry.size.height
@@ -214,17 +268,13 @@ public struct HomeSkyView: View {
                 celestialGlow(nocturnal: nocturnal, width: w, height: h)
                 ridge(width: w, height: h, near: false).fill(look.ridgeFar)
                 ridge(width: w, height: h, near: true).fill(look.ridgeNear)
-                // Sample smoothstep rather than a linear veil: both endpoints have zero slope.
+                // Smoothstep feather over bottom 24% into the exact page paper stop.
                 LinearGradient(stops: (0...48).map { index in
                     let t = Double(index) / 48
-                    return Gradient.Stop(color: pageBackground.opacity(t * t * (3 - 2 * t)), location: CGFloat(0.74 + 0.26 * t))
+                    return Gradient.Stop(color: pageBackground.opacity(t * t * (3 - 2 * t)), location: CGFloat(0.76 + 0.24 * t))
                 }, startPoint: .top, endPoint: .bottom)
             }
         }
-        .frame(height: max(0, height + pullExtra))
-        .clipped()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private func celestialGlow(nocturnal: Bool, width: CGFloat, height: CGFloat) -> some View {
@@ -303,31 +353,29 @@ public struct CountdownRingView: View {
 }
 
 public enum WanzaiCoursePalette {
+    /// Android `DesignTokens.kt` `Chip` spec: solid neutral face + 10 blue->purple->burgundy->ochre->steel spines.
+    public static let faceLight = Color(hex: 0xE8ECF0)
+    public static let faceDark = Color(hex: 0x2C2F2E)
+    public static let edgeLight = Color(hex: 0xD9DFE5)
+    public static let edgeDark = Color(hex: 0x3E4240)
+
+    private static let spineLight: [UInt32] = [
+        0x3E4E9E, 0x4A3F8C, 0x5F3E8A, 0x7A3E7A,
+        0x8C3E62, 0x8C4248, 0x8C5238, 0x7A6030,
+        0x4A5578, 0x3E6A8C
+    ]
+    private static let spineDark: [UInt32] = [
+        0x8E9CE8, 0x9A8CE0, 0xAE8CDC, 0xC68CC0,
+        0xD08CA0, 0xD4948C, 0xD0A07C, 0xC4B070,
+        0x93A0C8, 0x84AECB
+    ]
+
     public static func style(for courseID: Int, isDark: Bool) -> (background: Color, spine: Color, ink: Color) {
-        let hues: [(light: UInt32, dark: UInt32, ink: UInt32)] = [
-            (0x287D78, 0x71CFC3, 0x174B47), // teal
-            (0x3980B3, 0x82C4F1, 0x204F73), // sky
-            (0x6265AD, 0xA7AEF0, 0x393C74), // indigo
-            (0x8B6099, 0xCEA3DE, 0x5C3D69), // plum
-            (0xC57363, 0xF0AA98, 0x783E34), // coral
-            (0xB88A37, 0xE8C278, 0x70521E), // amber
-            (0x718C62, 0xB0CC9B, 0x455A38), // sage
-            (0x458C72, 0x8FD8B6, 0x295642), // mint
-            (0x6D8095, 0xB2C4DB, 0x405166), // slate
-            (0xB66D8A, 0xE8AAC5, 0x713C54)  // rose
-        ]
-        let index = Int(courseID.magnitude % UInt(hues.count))
-        let hue = hues[index]
-        let spine = Color(hex: isDark ? hue.dark : hue.light)
-        // Composite the tint onto an opaque paper/deep base so overlapping courses stay legible.
-        let base: UInt32 = isDark ? 0x171C1D : 0xFFFEFB
-        let color: UInt32 = isDark ? hue.dark : hue.light
-        let alpha = isDark ? 0.25 : 0.14
-        func component(_ shift: UInt32) -> Double {
-            let a = Double((base >> shift) & 0xFF), b = Double((color >> shift) & 0xFF)
-            return (a + (b - a) * alpha) / 255
-        }
-        let background = Color(.sRGB, red: component(16), green: component(8), blue: component(0), opacity: 1)
-        return (background, spine, Color(hex: isDark ? 0xF3F4F1 : hue.ink))
+        let table = isDark ? spineDark : spineLight
+        let index = Int(courseID.magnitude % UInt(table.count))
+        let spine = Color(hex: table[index])
+        let background = isDark ? faceDark : faceLight
+        let ink = Color(hex: isDark ? 0xF2EFE7 : 0x1A1917)
+        return (background, spine, ink)
     }
 }

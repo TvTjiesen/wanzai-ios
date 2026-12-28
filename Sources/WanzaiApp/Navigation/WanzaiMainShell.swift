@@ -27,7 +27,6 @@ struct WanzaiMainShell: View {
                     SettingsSectionView()
                 }
             }
-            .tabBarMinimizeBehavior(graph.theme.bottomBarElasticity ? .onScrollDown : .never)
             .navigationDestination(for: AppRoute.self) { route in
                 destinationView(for: route)
             }
